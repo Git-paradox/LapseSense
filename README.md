@@ -35,9 +35,12 @@ Python virtual factory
         v
  persisted telemetry events
 
-Python analytics / evaluation  (currently a separate workflow)
+Python analytics / evaluation + prediction worker
         |
-        | future prediction-to-alert integration
+        | persisted telemetry read + prediction POST
+        v
+ Go prediction ingestion API
+        |
         v
 React + TypeScript operator dashboard
 ```
