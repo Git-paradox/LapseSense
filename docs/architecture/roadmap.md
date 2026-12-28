@@ -64,7 +64,7 @@ Goal: build a coherent monitoring experience.
 - [x] Allow only local dashboard origins through the Go API CORS policy.
 - [x] Add per-machine Server-Sent Events for newly persisted telemetry, with keep-alives and disconnect cleanup.
 - [x] Add 1-hour, 6-hour, 24-hour, and 7-day history range controls and a simulator fault timeline.
-- [ ] Add richer multi-sensor charts.
+- [x] Add independently scaled temperature, vibration, motor-speed, and load trend charts with shared history windows.
 - [x] Add a read-only dashboard alert inbox with machine/severity filters and model score context.
 - [x] Add durable alert acknowledgement, assignment, resolution, and reopen controls.
 - [ ] Add maintenance work orders linked to resolved/active alerts.
