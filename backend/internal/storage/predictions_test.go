@@ -67,7 +67,9 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAlerts() error = %v", err)
 	}
-	if alertTotal != 1 { t.Fatalf("alert total = %d, want 1", alertTotal) }
+	if alertTotal != 1 {
+		t.Fatalf("alert total = %d, want 1", alertTotal)
+	}
 	if len(alerts) != 1 {
 		t.Fatalf("alerts = %d, want 1", len(alerts))
 	}
