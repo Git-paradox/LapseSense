@@ -82,7 +82,11 @@ func valueOrEmpty(value *string) string {
 	return *value
 }
 
-func (store *Store) ListWorkOrders(ctx context.Context, machineID, status string, limit int) ([]WorkOrder, error) {
+func (store *Store) ListWorkOrders(ctx context.Context, machineID, status, priority string, limit, offset int) ([]WorkOrder, int, error) {
+	var total int
+	if err := store.pool.QueryRow(ctx, `SELECT COUNT(*) FROM maintenance_work_orders WHERE ($1 = '' OR machine_id = $1) AND ($2 = '' OR status = $2) AND ($3 = '' OR priority = $3)`, machineID, status, priority).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count maintenance work orders: %w", err)
+	}
 	rows, err := store.pool.Query(ctx, `SELECT `+workOrderColumns+`
         FROM maintenance_work_orders
         WHERE ($1 = '' OR machine_id = $1) AND ($2 = '' OR status = $2)
@@ -90,21 +94,21 @@ func (store *Store) ListWorkOrders(ctx context.Context, machineID, status string
                  due_at ASC NULLS LAST, created_at DESC
         LIMIT $3`, machineID, status, limit)
 	if err != nil {
-		return nil, fmt.Errorf("query maintenance work orders: %w", err)
+		return nil, 0, fmt.Errorf("query maintenance work orders: %w", err)
 	}
 	defer rows.Close()
 	items := make([]WorkOrder, 0)
 	for rows.Next() {
 		item, err := scanWorkOrder(rows)
 		if err != nil {
-			return nil, fmt.Errorf("scan maintenance work order: %w", err)
+			return nil, 0, fmt.Errorf("scan maintenance work order: %w", err)
 		}
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate maintenance work orders: %w", err)
+		return nil, 0, fmt.Errorf("iterate maintenance work orders: %w", err)
 	}
-	return items, nil
+	return items, total, nil
 }
 
 func (store *Store) UpdateWorkOrder(ctx context.Context, id, status, assignedTo string) (WorkOrder, bool, error) {
