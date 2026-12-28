@@ -52,14 +52,14 @@ The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API o
 |---|---|
 | `GET /healthz` | Process liveness |
 | `GET /readyz` | PostgreSQL readiness |
-| `GET /api/v1/machines` | Machine inventory and event counts |
-| `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
+| `GET /api/v1/machines` | Searchable, paginated machine inventory and event counts |
+| `GET /api/v1/machines/{machineID}/telemetry` | Time-filtered, paginated telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
 | `POST /api/v1/predictions` | Persist a model prediction |
-| `GET /api/v1/alerts` | List anomalous predictions and workflow state |
+| `GET /api/v1/alerts` | Filtered, paginated anomalous predictions and workflow state |
 | `PATCH /api/v1/alerts/{predictionID}` | Update alert status and assignee |
 | `POST /api/v1/work-orders` | Create or retrieve the one work order linked to an anomaly alert |
-| `GET /api/v1/work-orders` | List work orders, optionally filtered by machine and status |
+| `GET /api/v1/work-orders` | Filtered, paginated work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and technician assignment |
 
 ### Telemetry history
@@ -97,7 +97,7 @@ Returns only records whose model producer set `is_anomaly: true`, newest first.
 
 Alerts include model identity, score, threshold, severity, stored explanation metadata, workflow status and assignee. Status can be `open`, `acknowledged`, or `resolved`. `assigned_to` is an optional operator label (maximum 120 characters); send an empty string to clear it. The endpoint is not authenticated and is intended only for local development until the security phase is complete.
 
-See [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples. Work orders can be created only from stored anomalous predictions; each alert can have at most one work order. Status is `open`, `in_progress`, `completed`, or `cancelled`. Completion timestamps are set and cleared consistently when work orders move between states.
+Machine inventory accepts `search` (case-insensitive machine ID substring), `page` (default 1), and `limit` (1–200, default 50). Work-order listing accepts `machine_id`, `status`, and `priority` filters, plus `page` (default 1) and `limit` (1–200, default 100). Both return the same pagination metadata.\n\nSee [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples. Work orders can be created only from stored anomalous predictions; each alert can have at most one work order. Status is `open`, `in_progress`, `completed`, or `cancelled`. Completion timestamps are set and cleared consistently when work orders move between states.
 
 ## Examples
 
@@ -110,7 +110,7 @@ curl.exe "http://127.0.0.1:8080/api/v1/alerts?machine_id=MACHINE-001&limit=25"
 curl.exe -X PATCH http://127.0.0.1:8080/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab -H "Content-Type: application/json" -d "{\"status\":\"acknowledged\",\"assigned_to\":\"operator@example.test\"}"
 ```
 
-The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. Authentication, authorization, server-side pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
+The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. List endpoints use bounded offset pagination; concurrent inserts can shift later pages, so clients should refresh when consistency matters. Authentication, authorization, and remote deployment hardening are not yet implemented; do not expose it publicly.
 
 ## Tests
 
