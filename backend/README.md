@@ -124,4 +124,4 @@ PostgreSQL integration tests run when `TEST_DATABASE_URL` is configured and both
 
 ## Current limitations
 
-All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. The prediction API is now available, but the analytics runner does not automatically submit its outputs yet. SSE delivery is in-process and best-effort; PostgreSQL remains the source of truth.
+All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. The analytics prediction worker can read persisted telemetry and submit held-out model predictions through the prediction API. SSE delivery is in-process and best-effort; PostgreSQL remains the source of truth.
