@@ -12,8 +12,8 @@ import (
 
 type workOrderFakeStore struct {
 	fakeStore
-	created storage.WorkOrder
-	items   []storage.WorkOrder
+	created     storage.WorkOrder
+	items       []storage.WorkOrder
 	found       bool
 	alertExists bool
 	inserted    bool
