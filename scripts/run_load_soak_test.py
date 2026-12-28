@@ -44,7 +44,7 @@ def get_json(url: str, token: str, timeout: float) -> tuple[int, float, dict | N
 def read_counts(api: str, token: str, ids: list[str], timeout: float) -> tuple[dict[str, int], list[int]]:
     counts, statuses = {}, []
     for machine_id in ids:
-        path = "/api/v1/machines/" + urllib.parse.quote(machine_id, safe="") + "/telemetry?limit=1"
+        path = "/api/v1/machines/" + urllib.parse.quote(machine_id, safe="") + "/telemetry?from=2000-01-01T00%3A00%3A00Z&limit=1"
         status, _, payload = get_json(api + path, token, timeout)
         statuses.append(status)
         counts[machine_id] = int(payload.get("meta", {}).get("total", 0)) if status == 200 and payload else 0
