@@ -327,7 +327,7 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/work-orders` | List maintenance work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
 
-All `/api/v1/` routes require bearer authentication. The operator key can read data and manage alert/work-order workflows; the analytics key can only submit predictions. `/healthz` and `/readyz` remain public. CORS is restricted to local dashboard origins and is not an authorization control. The local MQTT broker still permits anonymous access. Do not expose the API, broker, or database to an untrusted network.
+All `/api/v1/` routes require bearer authentication. The operator key can read data and manage alert/work-order workflows; the analytics key can read machine inventory/telemetry and submit predictions only. `/healthz` and `/readyz` remain public. CORS is restricted to local dashboard origins and is not an authorization control. The local MQTT broker still permits anonymous access. Do not expose the API, broker, or database to an untrusted network.
 
 ## Important modelling distinctions and limitations
 
@@ -341,7 +341,7 @@ All `/api/v1/` routes require bearer authentication. The operator key can read d
 
 ## Security posture
 
-LapseSense is a local-development-only simulation. The HTTP API requires separate operator and analytics bearer keys: the operator key can read data and manage alert/work-order workflows, while the analytics key is restricted to prediction ingestion. The keys must be independently configured through environment variables; the service refuses to start without them. The dashboard reads its operator key from the local `frontend/.env.local` file, where Vite embeds it in the browser bundle—this is strictly for localhost development, not production secret storage. The local Mosquitto broker still permits anonymous access. Loopback bindings and restrictive CORS are not substitutes for network controls. Do not expose the API, broker, or database to a LAN or public network. See the [security review and threat model](docs/security/threat-model.md) for residual risks and remediation gates.
+LapseSense is a local-development-only simulation. The HTTP API requires separate operator and analytics bearer keys: the operator key can read data and manage alert/work-order workflows, while the analytics key can read machine inventory/telemetry and submit predictions only. The keys must be independently configured through environment variables; the service refuses to start without them. The dashboard reads its operator key from the local `frontend/.env.local` file, where Vite embeds it in the browser bundle—this is strictly for localhost development, not production secret storage. The local Mosquitto broker still permits anonymous access. Loopback bindings and restrictive CORS are not substitutes for network controls. Do not expose the API, broker, or database to a LAN or public network. See the [security review and threat model](docs/security/threat-model.md) for residual risks and remediation gates.
 
 ## Documentation and contribution
 
