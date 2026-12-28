@@ -36,7 +36,7 @@ go test -race ./...
 go run ./cmd/ingestor
 ```
 
-The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API on `127.0.0.1:8080`.
+The service requires both API keys before startup, connects to PostgreSQL, subscribes to MQTT and starts the HTTP API on `127.0.0.1:8080`. Generate independent random keys; never commit them.
 
 ## Configuration
 
@@ -45,6 +45,8 @@ The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API o
 - `MQTT_TOPIC`: defaults to `lapsesense/v1/machines/+/telemetry`.
 - `MQTT_CLIENT_ID`: defaults to `lapsesense-go-ingestor`.
 - `HTTP_ADDR`: defaults to `127.0.0.1:8080`.
+- `OPERATOR_API_KEY`: required bearer credential for dashboard reads and operator workflow changes.
+- `ANALYTICS_API_KEY`: required, distinct bearer credential restricted to `POST /api/v1/predictions`.
 
 ## HTTP API
 
@@ -104,13 +106,13 @@ Machine inventory accepts `search` (case-insensitive machine ID substring), `pag
 ```powershell
 curl.exe http://127.0.0.1:8080/healthz
 curl.exe http://127.0.0.1:8080/readyz
-curl.exe http://127.0.0.1:8080/api/v1/machines
-curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?limit=50"
-curl.exe "http://127.0.0.1:8080/api/v1/alerts?machine_id=MACHINE-001&limit=25"
-curl.exe -X PATCH http://127.0.0.1:8080/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab -H "Content-Type: application/json" -d "{\"status\":\"acknowledged\",\"assigned_to\":\"operator@example.test\"}"
+curl.exe http://127.0.0.1:8080/api/v1/machines -H "Authorization: Bearer $env:OPERATOR_API_KEY"
+curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?limit=50" -H "Authorization: Bearer $env:OPERATOR_API_KEY"
+curl.exe "http://127.0.0.1:8080/api/v1/alerts?machine_id=MACHINE-001&limit=25" -H "Authorization: Bearer $env:OPERATOR_API_KEY"
+curl.exe -X PATCH http://127.0.0.1:8080/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab -H "Authorization: Bearer $env:OPERATOR_API_KEY" -H "Content-Type: application/json" -d "{\"status\":\"acknowledged\",\"assigned_to\":\"operator@example.test\"}"
 ```
 
-The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. List endpoints use bounded offset pagination; concurrent inserts can shift later pages, so clients should refresh when consistency matters. Authentication, authorization, and remote deployment hardening are not yet implemented; do not expose it to a LAN or public network. See [the security threat model](../docs/security/threat-model.md) for current risks and remediation gates.
+The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. List endpoints use bounded offset pagination; concurrent inserts can shift later pages, so clients should refresh when consistency matters. `/healthz` and `/readyz` are public. All `/api/v1/` routes require a bearer key: the operator key can read data and manage alerts/work orders, while the analytics key can only submit predictions. Unknown or missing keys receive HTTP 401; a valid key without the required role receives HTTP 403. This API-key scheme is a local-development baseline, not a substitute for a production identity provider, key rotation, TLS, or audit controls. Do not expose it to a LAN or public network. See [the security threat model](../docs/security/threat-model.md) for current risks and remediation gates.
 
 ## Tests
 
