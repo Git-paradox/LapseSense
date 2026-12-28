@@ -14,9 +14,9 @@ import (
 
 type evidenceFakeStore struct {
 	fakeStore
-	evidence storage.AlertEvidence
-	found bool
-	err error
+	evidence        storage.AlertEvidence
+	found           bool
+	err             error
 	gotPredictionID string
 }
 
@@ -31,10 +31,10 @@ func TestGetAlertEvidenceReturnsGroundedContext(t *testing.T) {
 	database := &evidenceFakeStore{
 		found: true,
 		evidence: storage.AlertEvidence{
-			Alert: storage.AlertSummary{PredictionID: id, MachineID: "MOTOR-001", Severity: "high"},
+			Alert:  storage.AlertSummary{PredictionID: id, MachineID: "MOTOR-001", Severity: "high"},
 			Window: &storage.EvidenceWindow{From: start, To: start.Add(7 * time.Second)},
 			Telemetry: []storage.EvidenceTelemetry{{
-				EventID: "018f3e2a-7b4c-7d91-8e6f-1234567890cd",
+				EventID:   "018f3e2a-7b4c-7d91-8e6f-1234567890cd",
 				MachineID: "MOTOR-001", Timestamp: start,
 				Sensors: telemetry.SensorReadings{TemperatureC: 61, VibrationMMS: 3.2, RPM: 1400, LoadPercent: 72},
 			}},
@@ -58,7 +58,7 @@ func TestGetAlertEvidenceReturnsGroundedContext(t *testing.T) {
 func TestGetAlertEvidenceValidatesAndFindsAlert(t *testing.T) {
 	handler := NewHandler(&evidenceFakeStore{})
 	for path, want := range map[string]int{
-		"/api/v1/alerts/not-a-uuid/evidence": http.StatusBadRequest,
+		"/api/v1/alerts/not-a-uuid/evidence":                           http.StatusBadRequest,
 		"/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab/evidence": http.StatusNotFound,
 	} {
 		response := httptest.NewRecorder()
