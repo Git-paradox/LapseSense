@@ -120,6 +120,8 @@ The default development database is `lapsesense`, user `lapsesense`, password `l
 Open a second terminal at the repository root:
 
 ```powershell
+$env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
 cd backend
 go test ./...
 go run ./cmd/ingestor
@@ -171,6 +173,7 @@ The dashboard defaults to the API at `http://127.0.0.1:8080`. To use another loc
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8080
+VITE_OPERATOR_API_KEY=paste_the_operator_key_generated_in_step_3
 ```
 
 ### 6. Verify that events were stored
@@ -275,7 +278,7 @@ python .\\scripts\\evaluate_diagnosis_response.py .\\reports\\candidate-diagnosi
 
 ## Run the prediction worker
 
-The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Set `ANALYTICS_API_KEY` in the shell to the same value configured for the Go API. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
+The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Set `ANALYTICS_API_KEY` in the shell where the worker runs; copy the value generated in step 3. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
 
 ```powershell
 python .\\scripts\\run_prediction_worker.py --api-url http://127.0.0.1:8080 --lookback-hours 168 --model both
