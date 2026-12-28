@@ -15,14 +15,15 @@ From the repository root:
 docker compose up -d postgres mosquitto
 ```
 
-On a fresh database, apply both migrations in order:
+On a fresh database, apply all three migrations in order:
 
 ```powershell
 Get-Content -Raw .\backend\migrations\000001_initial_telemetry.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 Get-Content -Raw .\backend\migrations\000002_anomaly_predictions.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000003_alert_lifecycle.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
 
-Do not reapply migrations on every start. The first migration creates machine, run and telemetry tables; the second creates durable model-prediction storage.
+Do not reapply migrations on every start. The first migration creates machine, run and telemetry tables; the second creates durable model-prediction storage; the third adds alert status and assignment.
 
 ## Run the backend
 
@@ -54,7 +55,8 @@ The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API o
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
 | `POST /api/v1/predictions` | Persist a model prediction |
-| `GET /api/v1/alerts` | List anomalous predictions |
+| `GET /api/v1/alerts` | List anomalous predictions and workflow state |
+| `PATCH /api/v1/alerts/{predictionID}` | Update alert status and assignee |
 
 ### Telemetry history
 
@@ -89,7 +91,7 @@ Returns only records whose model producer set `is_anomaly: true`, newest first.
 - `machine_id`: optional machine filter.
 - `limit`: 1–200; defaults to 100.
 
-Alerts include model identity, score, threshold, severity and stored explanation metadata. Acknowledgement, assignment, resolution and maintenance work orders are not yet implemented.
+Alerts include model identity, score, threshold, severity, stored explanation metadata, workflow status and assignee. Status can be `open`, `acknowledged`, or `resolved`. `assigned_to` is an optional operator label (maximum 120 characters); send an empty string to clear it. The endpoint is not authenticated and is intended only for local development until the security phase is complete.
 
 See [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples.
 
@@ -101,6 +103,7 @@ curl.exe http://127.0.0.1:8080/readyz
 curl.exe http://127.0.0.1:8080/api/v1/machines
 curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?limit=50"
 curl.exe "http://127.0.0.1:8080/api/v1/alerts?machine_id=MACHINE-001&limit=25"
+curl.exe -X PATCH http://127.0.0.1:8080/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab -H "Content-Type: application/json" -d "{\"status\":\"acknowledged\",\"assigned_to\":\"operator@example.test\"}"
 ```
 
 The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. Authentication, authorization, server-side pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
