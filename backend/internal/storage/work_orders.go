@@ -38,13 +38,13 @@ const workOrderColumns = `work_order_id, prediction_id, machine_id, title, descr
 func (store *Store) CreateWorkOrder(ctx context.Context, item WorkOrder) (WorkOrder, bool, bool, error) {
     query := `INSERT INTO maintenance_work_orders
         (work_order_id, prediction_id, machine_id, title, description, priority, assigned_to, due_at)
-        SELECT $1, p.prediction_id, p.machine_id, $4, $5, $6, NULLIF($7, ''), $8
+        SELECT $1, p.prediction_id, p.machine_id, $3, $4, $5, NULLIF($6, ''), $7
         FROM anomaly_predictions p
         WHERE p.prediction_id = $2 AND p.is_anomaly = TRUE
         ON CONFLICT (prediction_id) DO NOTHING
         RETURNING ` + workOrderColumns
     created, err := scanWorkOrder(store.pool.QueryRow(ctx, query,
-        item.WorkOrderID, item.PredictionID, item.MachineID, item.Title, item.Description,
+        item.WorkOrderID, item.PredictionID, item.Title, item.Description,
         item.Priority, valueOrEmpty(item.AssignedTo), item.DueAt))
     if err == nil { return created, true, true, nil }
     if !errors.Is(err, pgx.ErrNoRows) { return WorkOrder{}, false, false, fmt.Errorf("create maintenance work order: %w", err) }
