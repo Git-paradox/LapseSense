@@ -27,12 +27,12 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	if _, err := store.Save(ctx, event); err != nil {
 		t.Fatalf("seed telemetry run: %v", err)
 	}
-	t.Cleanup(func() {
+	defer func() {
 		_, _ = store.pool.Exec(ctx, "DELETE FROM anomaly_predictions WHERE machine_id = $1", machineID)
 		_, _ = store.pool.Exec(ctx, "DELETE FROM telemetry_events WHERE machine_id = $1", machineID)
 		_, _ = store.pool.Exec(ctx, "DELETE FROM simulation_runs WHERE machine_id = $1", machineID)
 		_, _ = store.pool.Exec(ctx, "DELETE FROM machines WHERE machine_id = $1", machineID)
-	})
+	}()
 
 	severity := "high"
 	feature := "vibration_rms"
