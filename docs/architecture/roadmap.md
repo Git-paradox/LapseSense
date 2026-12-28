@@ -63,7 +63,8 @@ Goal: build a coherent monitoring experience.
 - [x] Add loading, connection error, retry, empty, and no-match states.
 - [x] Allow only local dashboard origins through the Go API CORS policy.
 - [ ] Add live telemetry via WebSockets or SSE.
-- [ ] Add historical range controls, richer charts, and fault timelines.
+- [x] Add 1-hour, 6-hour, 24-hour, and 7-day history range controls and a simulator fault timeline.
+- [ ] Add richer multi-sensor charts.
 - [ ] Add alerts inbox and maintenance work orders.
 - [ ] Add server-side filters and pagination.
 Exit: user can monitor a running factory, inspect history, and track an alert.
