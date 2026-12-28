@@ -77,7 +77,7 @@ func (store *Store) GetAlertEvidence(ctx context.Context, predictionID string) (
 		FROM telemetry_events
 		WHERE machine_id = $1 AND run_id = $2
 		  AND sequence BETWEEN GREATEST((
-		      SELECT COALESCE(MAX(sequence), 1) - 7, 1
+		      SELECT COALESCE(MAX(sequence), 1) - 7
 		      FROM telemetry_events
 		      WHERE machine_id = $1 AND run_id = $2 AND event_timestamp <= $3
 		  ), 1) AND (
