@@ -51,8 +51,8 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 		Sensors: telemetry.SensorReadings{
 			TemperatureC: 61.2,
 			VibrationMMS: 2.1,
-			RPM:           1450,
-			LoadPercent:   70,
+			RPM:          1450,
+			LoadPercent:  70,
 		},
 	}
 
