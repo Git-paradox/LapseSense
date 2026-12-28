@@ -10,9 +10,12 @@ import (
 	"os/signal"
 	"strconv"
 	"syscall"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"time"
 
 	api "github.com/Git-paradox/LapseSense/backend/internal/api"
+	"github.com/Git-paradox/LapseSense/backend/internal/tracing"
 	mqttconsumer "github.com/Git-paradox/LapseSense/backend/internal/mqtt"
 	"github.com/Git-paradox/LapseSense/backend/internal/storage"
 )
@@ -26,6 +29,17 @@ func envOrDefault(key, fallback string) string {
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	traceShutdown, err := tracing.Init(context.Background(), envOrDefault("OTEL_SERVICE_NAME", "lapsesense-backend"), os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+	if err != nil {
+		log.Fatalf("configure distributed tracing: %v", err)
+	}
+	defer func() {
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer shutdownCancel()
+		if err := traceShutdown(shutdownCtx); err != nil {
+			slog.Error("trace_provider_shutdown_failed", "error", err)
+		}
+	}()
 	authMiddleware, err := api.NewAuthMiddleware(os.Getenv("OPERATOR_API_KEY"), os.Getenv("ANALYTICS_API_KEY"))
 	if err != nil {
 		log.Fatalf("configure API authentication: %v", err)
@@ -73,7 +87,12 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream))))))),
+		Handler: otelhttp.NewHandler(
+			api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream))))))),
+			"lapsesense.http",
+			otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
+			otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/metrics" && r.URL.Path != "/healthz" && r.URL.Path != "/readyz" }),
+		),
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
