@@ -2,6 +2,9 @@ package api
 
 import (
     "context"
+    "crypto/rand"
+    "encoding/hex"
+    "fmt"
     "encoding/json"
     "io"
     "net/http"
@@ -27,6 +30,16 @@ type updateWorkOrderRequest struct {
     Status string `json:"status"`
     AssignedTo string `json:"assigned_to"`
 }
+
+func newWorkOrderID() (string, error) {
+    var value [16]byte
+    if _, err := rand.Read(value[:]); err != nil { return "", err }
+    value[6] = (value[6] & 0x0f) | 0x40
+    value[8] = (value[8] & 0x3f) | 0x80
+    encoded := hex.EncodeToString(value[:])
+    return fmt.Sprintf("%s-%s-%s-%s-%s", encoded[:8], encoded[8:12], encoded[12:16], encoded[16:20], encoded[20:]), nil
+}
+func optionalString(value string) *string { if value == "" { return nil }; return &value }
 
 func (handler *Handler) createWorkOrder(w http.ResponseWriter, r *http.Request) {
     r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
