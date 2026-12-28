@@ -66,7 +66,8 @@ Goal: build a coherent monitoring experience.
 - [x] Add 1-hour, 6-hour, 24-hour, and 7-day history range controls and a simulator fault timeline.
 - [ ] Add richer multi-sensor charts.
 - [x] Add a read-only dashboard alert inbox with machine/severity filters and model score context.
-- [ ] Add alert acknowledgement, assignment, resolution, and maintenance work orders.
+- [x] Add durable alert acknowledgement, assignment, resolution, and reopen controls.
+- [ ] Add maintenance work orders linked to resolved/active alerts.
 - [ ] Add server-side filters and pagination.
 Exit: user can monitor a running factory, inspect history, and track an alert.
 
