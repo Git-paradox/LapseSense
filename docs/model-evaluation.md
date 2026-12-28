@@ -75,3 +75,15 @@ rerun the command to regenerate it. Changing the seed changes the deterministic
 simulation and run split. The script fails rather than reporting misleading
 metrics if validation or test data does not contain both normal and fault
 windows.
+
+
+## Diagnosis response grounding checks
+
+The diagnosis response evaluator is a separate safety-oriented check from model
+classification metrics. It audits whether candidate claims cite source IDs or
+model fields present in the supplied diagnosis context, rejects prohibited
+root-cause and physical-condition claim categories, validates simulator-only
+provenance, and fails closed for stale, invalid, missing, or future timestamps.
+
+This is a structural check only. It does not establish natural-language
+entailment and must not be presented as a guarantee against hallucinations.
