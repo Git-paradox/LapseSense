@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/exaring/otelpgx"
 
 	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
@@ -17,7 +18,12 @@ func New(ctx context.Context, databaseURL string) (*Store, error) {
 	if databaseURL == "" {
 		return nil, fmt.Errorf("database URL must not be empty")
 	}
-	pool, err := pgxpool.New(ctx, databaseURL)
+	config, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("parse PostgreSQL connection configuration: %w", err)
+	}
+	config.ConnConfig.Tracer = otelpgx.NewTracer()
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("create PostgreSQL connection pool: %w", err)
 	}
