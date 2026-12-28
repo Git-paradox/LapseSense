@@ -28,6 +28,7 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 		t.Fatalf("seed telemetry run: %v", err)
 	}
 	defer func() {
+		_, _ = store.pool.Exec(ctx, "DELETE FROM maintenance_work_orders WHERE machine_id = $1", machineID)
 		_, _ = store.pool.Exec(ctx, "DELETE FROM anomaly_predictions WHERE machine_id = $1", machineID)
 		_, _ = store.pool.Exec(ctx, "DELETE FROM telemetry_events WHERE machine_id = $1", machineID)
 		_, _ = store.pool.Exec(ctx, "DELETE FROM simulation_runs WHERE machine_id = $1", machineID)
@@ -83,6 +84,19 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	if err != nil || !found || updated.Status != "resolved" || updated.AssignedTo != nil {
 		t.Fatalf("resolve UpdateAlert() = %+v, found %v, err %v", updated, found, err)
 	}
+
+    assignee := "maintenance-team"
+    workOrder := WorkOrder{WorkOrderID:testUUID(t),PredictionID:prediction.PredictionID,Title:"Inspect bearing assembly",Description:"Inspect vibration evidence and bearing condition.",Priority:"high",AssignedTo:&assignee}
+    created, inserted, alertExists, err := store.CreateWorkOrder(ctx,workOrder)
+    if err != nil || !inserted || !alertExists { t.Fatalf("CreateWorkOrder() = %+v inserted=%v alertExists=%v err=%v",created,inserted,alertExists,err) }
+    repeated, inserted, alertExists, err := store.CreateWorkOrder(ctx,WorkOrder{WorkOrderID:testUUID(t),PredictionID:prediction.PredictionID,Title:"Duplicate should not replace"})
+    if err != nil || inserted || !alertExists || repeated.WorkOrderID != workOrder.WorkOrderID { t.Fatalf("idempotent CreateWorkOrder() = %+v inserted=%v alertExists=%v err=%v",repeated,inserted,alertExists,err) }
+    orders, err := store.ListWorkOrders(ctx,machineID,"open",10)
+    if err != nil || len(orders)!=1 || orders[0].Title!=workOrder.Title { t.Fatalf("ListWorkOrders() = %+v err=%v",orders,err) }
+    updatedOrder, found, err := store.UpdateWorkOrder(ctx,workOrder.WorkOrderID,"completed","")
+    if err != nil || !found || updatedOrder.Status!="completed" || updatedOrder.CompletedAt==nil { t.Fatalf("UpdateWorkOrder() = %+v found=%v err=%v",updatedOrder,found,err) }
+    updatedOrder, found, err = store.UpdateWorkOrder(ctx,workOrder.WorkOrderID,"in_progress","tech-1")
+    if err != nil || !found || updatedOrder.Status!="in_progress" || updatedOrder.CompletedAt!=nil || updatedOrder.AssignedTo==nil { t.Fatalf("reopen UpdateWorkOrder() = %+v found=%v err=%v",updatedOrder,found,err) }
 
 	normal := prediction
 	normal.PredictionID = testUUID(t)
