@@ -2,7 +2,7 @@ name: LapseSense CI
 
 on:
   push:
-    branches: [main, "program/**", "feature/**", "fix/**"]
+    branches: [main, "program/**", "feature/**", "fix/**", "test/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -42,3 +42,22 @@ jobs:
       - name: Check formatting
         run: |
           test -z "$(gofmt -l .)"
+
+  mqtt-integration:
+    name: MQTT end-to-end smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+      - name: Install simulator with MQTT extra
+        run: python -m pip install -e "./simulator[mqtt]"
+      - name: Download Go modules
+        working-directory: backend
+        run: go mod download
+      - name: Run Mosquitto-to-Go integration smoke test
+        run: bash scripts/ci-mqtt-smoke.sh
