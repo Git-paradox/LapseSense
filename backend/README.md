@@ -84,7 +84,7 @@ curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?limit=50"
 curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z"
 ```
 
-The API is intentionally read-only and bound to localhost by default. Authentication, authorization, pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
+The API is intentionally read-only and bound to localhost by default. Browser CORS requests are restricted to the local Vite development and preview origins (localhost and 127.0.0.1 on ports 5173 and 4173). Authentication, authorization, pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
 
 ## Tests
 
