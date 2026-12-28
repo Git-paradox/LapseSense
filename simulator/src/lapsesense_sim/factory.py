@@ -24,6 +24,8 @@ class VirtualFactory:
         self,
         profiles: Iterable[MachineProfile],
         seed: int | None = None,
+        replay: bool = False,
+        replay_interval: float = 1.0,
     ) -> None:
         configured = list(profiles)
         if not configured:
@@ -50,6 +52,8 @@ class VirtualFactory:
                 seed=None if seed is None else seed + index,
                 fault_start_tick=profile.fault_start_tick,
                 fault_duration_ticks=profile.fault_duration_ticks,
+                replay=replay,
+                replay_interval=replay_interval,
             )
             for index, profile in enumerate(configured)
         ]
