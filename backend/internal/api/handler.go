@@ -33,7 +33,8 @@ func NewHandler(database store, hubs ...*StreamHub) http.Handler {
 	}
 	handler := &Handler{store: database, stream: stream, now: time.Now}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", handler.health)\n\tmux.HandleFunc("GET /metrics", metricsHandler)
+	mux.HandleFunc("GET /healthz", handler.health)
+	mux.HandleFunc("GET /metrics", metricsHandler)
 	mux.HandleFunc("GET /readyz", handler.ready)
 	mux.HandleFunc("GET /api/v1/machines", handler.listMachines)
 	mux.HandleFunc("GET /api/v1/machines/{machineID}/telemetry", handler.listTelemetry)
