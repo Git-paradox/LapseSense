@@ -39,7 +39,7 @@ Goal: expand from one motor to a configurable virtual factory.
 - [x] Support multiple independent machines and run IDs through deterministic fleet configuration.
 - [x] Add normal load cycles, warm-up, idle, shutdown, and fault progression.
 - [x] Add controlled fault injection with documented parameters.
-- Support simulation speed and deterministic replay.
+- [x] Support simulation speed and deterministic replay.
 - Generate labelled datasets.
 Exit: multiple machines run reproducibly and export ground-truth datasets.
 
