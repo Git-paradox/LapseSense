@@ -18,7 +18,7 @@ type diagnosisContextStore interface {
 type DiagnosisContext struct {
 	SchemaVersion  string               `json:"schema_version"`
 	Facts          DiagnosisFacts       `json:"facts"`
-	Interpretation ModelInterpretation  `json:"model_interpretation"`
+	Interpretation ModelInterpretation `json:"model_interpretation"`
 }
 
 type DiagnosisFacts struct {
