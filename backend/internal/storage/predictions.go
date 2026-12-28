@@ -4,28 +4,25 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 type Prediction struct {
-	PredictionID            string             `json:"prediction_id"`
-	MachineID               string             `json:"machine_id"`
-	RunID                   string             `json:"run_id"`
-	PredictedAt             time.Time          `json:"predicted_at"`
-	ModelName               string             `json:"model_name"`
-	ModelVersion            string             `json:"model_version"`
-	AnomalyScore            float64            `json:"anomaly_score"`
-	Threshold               float64            `json:"threshold"`
-	IsAnomaly               bool               `json:"is_anomaly"`
-	Severity                *string            `json:"severity"`
-	TopFeature              *string            `json:"top_feature"`
-	TopFeatureContribution  *float64           `json:"top_feature_contribution"`
-	FeatureContributions    map[string]float64 `json:"feature_contributions"`
-	ModelMetadata           map[string]any     `json:"model_metadata"`
-	CreatedAt               time.Time          `json:"created_at"`
+	PredictionID           string             `json:"prediction_id"`
+	MachineID              string             `json:"machine_id"`
+	RunID                  string             `json:"run_id"`
+	PredictedAt            time.Time          `json:"predicted_at"`
+	ModelName              string             `json:"model_name"`
+	ModelVersion           string             `json:"model_version"`
+	AnomalyScore           float64            `json:"anomaly_score"`
+	Threshold              float64            `json:"threshold"`
+	IsAnomaly              bool               `json:"is_anomaly"`
+	Severity               *string            `json:"severity"`
+	TopFeature             *string            `json:"top_feature"`
+	TopFeatureContribution *float64           `json:"top_feature_contribution"`
+	FeatureContributions   map[string]float64 `json:"feature_contributions"`
+	ModelMetadata          map[string]any     `json:"model_metadata"`
+	CreatedAt              time.Time          `json:"created_at"`
 }
 
 type AlertSummary struct {
@@ -112,6 +109,3 @@ func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int)
 	}
 	return alerts, nil
 }
-
-var _ = pgx.ErrNoRows
-var _ = math.IsNaN
