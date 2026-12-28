@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log"\n\t"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,7 +23,7 @@ func envOrDefault(key, fallback string) string {
 	return fallback
 }
 
-func main() {
+func main() {\n\tslog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	authMiddleware, err := api.NewAuthMiddleware(os.Getenv("OPERATOR_API_KEY"), os.Getenv("ANALYTICS_API_KEY"))
 	if err != nil {
 		log.Fatalf("configure API authentication: %v", err)
@@ -71,22 +71,22 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream)))),
+		Handler:           api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream))))))),
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
 	serverErrors := make(chan error, 1)
 	go func() {
-		log.Printf("LapseSense HTTP API listening on %s", httpAddress)
+		slog.Info("http_server_listening", "address", httpAddress)
 		serverErrors <- server.ListenAndServe()
 	}()
 
-	log.Printf("LapseSense ingestion service started; broker=%s topic=%s", brokerURL, topic)
+	slog.Info("ingestion_service_started", "broker", brokerURL, "topic", topic)
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	select {
 	case <-stop:
-		log.Println("shutdown signal received")
+		slog.Info("shutdown_signal_received")
 	case err := <-serverErrors:
 		if !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("HTTP server failed: %v", err)
@@ -96,6 +96,6 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("HTTP server shutdown error: %v", err)
+		slog.Error("http_server_shutdown_failed", "error", err)
 	}
 }
