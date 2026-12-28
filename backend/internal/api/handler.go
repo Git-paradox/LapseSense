@@ -28,7 +28,34 @@ func NewHandler(database store) http.Handler {
 	mux.HandleFunc("GET /readyz", handler.ready)
 	mux.HandleFunc("GET /api/v1/machines", handler.listMachines)
 	mux.HandleFunc("GET /api/v1/machines/{machineID}/telemetry", handler.listTelemetry)
-	return mux
+	return withDashboardCORS(mux)
+}
+
+func withDashboardCORS(next http.Handler) http.Handler {
+	allowedOrigins := map[string]bool{
+		"http://127.0.0.1:5173": true,
+		"http://localhost:5173": true,
+		"http://127.0.0.1:4173": true,
+		"http://localhost:4173": true,
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if allowedOrigins[origin] {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		}
+		if r.Method == http.MethodOptions {
+			if !allowedOrigins[origin] {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (handler *Handler) health(w http.ResponseWriter, _ *http.Request) {
