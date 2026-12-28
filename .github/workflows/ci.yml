@@ -111,3 +111,17 @@ jobs:
         run: npm install
       - name: Type-check and build dashboard
         run: npm run build
+
+  compose-observability:
+    name: Docker Compose observability validation
+    runs-on: ubuntu-latest
+    env:
+      OPERATOR_API_KEY: ci-operator-key
+      ANALYTICS_API_KEY: ci-analytics-key
+      GRAFANA_ADMIN_PASSWORD: ci-grafana-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build containerized Go backend
+        run: docker compose build backend
