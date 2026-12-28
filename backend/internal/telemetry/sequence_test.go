@@ -6,9 +6,9 @@ func TestSequenceTracker(t *testing.T) {
 	tracker := NewSequenceTracker()
 
 	cases := []struct {
-		machine string
+		machine  string
 		sequence uint64
-		want SequenceStatus
+		want     SequenceStatus
 	}{
 		{"MACHINE-001", 1, SequenceFirst},
 		{"MACHINE-001", 2, SequenceNext},

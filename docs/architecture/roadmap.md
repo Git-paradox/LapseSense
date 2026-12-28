@@ -1,0 +1,96 @@
+# LapseSense 2.0 Engineering Roadmap
+
+Milestones are complete only when acceptance criteria are met and implementation has been tested.
+
+## Phase 0 — Programme foundation
+- [x] Confirm flagship ambition, hybrid execution, balanced learning.
+- [x] Inspect existing repository and service boundaries.
+- [ ] Add repository-wide agent instructions.
+- [ ] Record target architecture and decisions.
+- [ ] Add CI for Python and Go.
+- [ ] Establish issue/PR workflow and ownership.
+
+## Phase 1 — Reliable telemetry foundation
+Goal: make simulator → MQTT → Go reliable and contract-driven.
+- Add schema version and simulator run ID.
+- Publish to machine-specific topics.
+- Add strict payload validation and payload-size limits.
+- Define duplicate and out-of-order semantics.
+- Add integration tests using Mosquitto in CI.
+- Improve reconnect/subscription lifecycle and graceful shutdown.
+- Add structured logs and health/readiness endpoints.
+- Prove Python and Go agree on the contract.
+Exit: CI starts Mosquitto, publishes simulator events, consumes them in Go, and tests malformed and duplicate messages.
+
+## Phase 2 — Durable data platform
+Goal: persist telemetry and expose reliable history queries.
+- Add PostgreSQL to Compose.
+- Define migrations and indexes.
+- Store machine registry, telemetry, simulator runs, and ingestion metadata.
+- Implement idempotency with a stable event identity.
+- Add latest-state and time-range query endpoints.
+- Add database integration and migration tests.
+Exit: backend restart does not lose accepted events; duplicate delivery creates no duplicate rows; API history matches stored events.
+
+## Phase 3 — Virtual factory simulator
+Goal: expand from one motor to a configurable virtual factory.
+- Define machine profiles and operating modes.
+- Support multiple independent machines and run IDs.
+- Add normal load cycles, warm-up, idle, shutdown, and fault progression.
+- Add controlled fault injection with documented parameters.
+- Support simulation speed and deterministic replay.
+- Generate labelled datasets.
+Exit: multiple machines run reproducibly and export ground-truth datasets.
+
+## Phase 4 — Analytics and predictive maintenance
+Goal: build measurable, explainable analytics.
+- Extract rolling statistics, RMS, variance, trends, and frequency features where appropriate.
+- Establish statistical baselines before ML.
+- Evaluate Isolation Forest and suitable alternatives.
+- Use leakage-safe splits for classification.
+- Report precision, recall, F1, false-alarm rate, and detection delay.
+- Version models and store prediction metadata.
+- Provide feature-level explanations and caveats.
+Exit: reproducible held-out evaluation report with baselines and limitations.
+
+## Phase 5 — Operator dashboard
+Goal: build a coherent monitoring experience.
+- React + TypeScript.
+- Factory overview and machine detail.
+- Live telemetry via WebSockets or SSE.
+- Historical charts and fault timelines.
+- Alerts inbox and maintenance work orders.
+- Filters, pagination, and loading/error/empty states.
+Exit: user can monitor a running factory, inspect history, and track an alert.
+
+## Phase 6 — AI maintenance assistant
+Goal: provide grounded diagnostic assistance.
+- Retrieve only actual telemetry, alerts, model outputs, and maintenance history.
+- Show evidence and time windows for every diagnosis.
+- Separate simulated facts from generated interpretation.
+- Never issue physical machine commands.
+- Evaluate hallucination, unsupported claims, and stale context.
+Exit: summaries cite source events and do not invent measurements.
+
+## Phase 7 — Production engineering and portfolio release
+- Security review and threat model.
+- Authentication and role-based authorization.
+- Rate and input-size limits.
+- Metrics, traces, structured logs, and dashboards.
+- Load and soak tests.
+- CI quality gates and dependency scanning.
+- Reproducible deployment and backup/restore documentation.
+- Demo scenario, screenshots, and technical write-up.
+Exit: clean checkout starts with documented commands; CI passes; limitations are disclosed.
+
+## Workstream ownership
+| Workstream | Owns | Coordinates with |
+|---|---|---|
+| Platform/backend | Go consumer, API, lifecycle, auth | Data, frontend, QA |
+| Data engineering | Schema, migrations, persistence, queries | Backend, analytics |
+| Simulation | Machine models, scenarios, labels, replay | Contract, analytics |
+| ML/analytics | Features, models, evaluation, predictions | Simulation, data, frontend |
+| Frontend | UX, charts, alerts, API integration | Backend, QA |
+| QA/DevOps | CI, integration tests, Compose, observability | All |
+
+Parallel work requires clear contracts and file ownership. Shared files have one designated owner.

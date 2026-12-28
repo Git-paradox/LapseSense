@@ -16,15 +16,16 @@ The project is being developed incrementally as an educational engineering proje
 - JSON Lines telemetry output.
 - Input validation and automated unit tests.
 
-### Planned milestones
+### Current implementation
 
-1. ~~MQTT publishing and Mosquitto infrastructure.~~ (implemented; local verification pending)
-2. ~~Go ingestion service and telemetry validation.~~ (implemented; local verification pending)
-3. PostgreSQL persistence and schema migrations.
-4. Python signal processing and feature extraction.
-5. Anomaly detection and model evaluation.
-6. React + TypeScript monitoring dashboard.
-7. Containerised deployment, CI, and documentation.
+- Python virtual machine simulator with normal, bearing-wear, and overheating scenarios.
+- MQTT publishing through Paho and local Mosquitto infrastructure.
+- Go MQTT consumer, telemetry validation, and in-memory sequence anomaly tracking.
+- Unit tests for the simulator, publisher, telemetry validation, and sequence tracking.
+
+### LapseSense 2.0 programme
+
+The flagship roadmap, architecture, workstream ownership, and engineering decisions are documented in [docs/architecture](docs/architecture/README.md). The next phase hardens the telemetry contract and end-to-end ingestion path before adding PostgreSQL, analytics, and the dashboard.
 
 ## Architecture (target)
 
@@ -72,7 +73,6 @@ The Python package is named `lapsesense_sim`, matching the LapseSense project. T
 
 ## Requirements
 
-- Python 3.10+
 - Python 3.10+
 - Docker Desktop with Docker Compose
 - MQTT extra: Paho MQTT 2.x (installed by the optional dependency group)
@@ -222,3 +222,8 @@ A key modelling distinction: the `fault` field is simulation ground truth. A fut
 - Preserve reproducibility for simulation and model evaluation.
 - Separate injected ground truth from model predictions.
 - Document assumptions and limitations honestly.
+
+
+## Development and contribution
+
+Read [AGENTS.md](AGENTS.md) for repository engineering conventions and [the roadmap](docs/architecture/roadmap.md) for milestone acceptance criteria. Work on feature branches and submit pull requests; do not push directly to main. CI runs the Python and Go test suites.
