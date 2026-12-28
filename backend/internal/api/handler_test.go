@@ -98,7 +98,9 @@ func TestListMachines(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if database.gotSearch != "MOTOR" || database.gotLimit != 10 || database.gotOffset != 10 { t.Fatalf("machine query params = search %q limit %d offset %d", database.gotSearch, database.gotLimit, database.gotOffset) }
+	if database.gotSearch != "MOTOR" || database.gotLimit != 10 || database.gotOffset != 10 {
+		t.Fatalf("machine query params = search %q limit %d offset %d", database.gotSearch, database.gotLimit, database.gotOffset)
+	}
 	if !strings.Contains(response.Body.String(), "MACHINE-001") {
 		t.Fatalf("response does not contain machine: %s", response.Body.String())
 	}
