@@ -3,7 +3,8 @@ package main
 import (
 	"context"
 	"errors"
-	"log"\n\t"log/slog"
+	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
