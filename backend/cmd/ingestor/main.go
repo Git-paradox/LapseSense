@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"syscall"
 
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"time"
 
 	api "github.com/Git-paradox/LapseSense/backend/internal/api"
@@ -87,12 +86,7 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler: otelhttp.NewHandler(
-			api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream))))))),
-			"lapsesense.http",
-			otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
-			otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/metrics" && r.URL.Path != "/healthz" && r.URL.Path != "/readyz" }),
-		),
+		Handler: api.WithTracing(api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream)))))))),
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
