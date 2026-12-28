@@ -36,6 +36,12 @@ const workOrderColumns = `work_order_id, prediction_id, machine_id, title, descr
     priority, status, assigned_to, due_at, created_at, updated_at, completed_at`
 
 func (store *Store) CreateWorkOrder(ctx context.Context, item WorkOrder) (WorkOrder, bool, bool, error) {
+	// Keep the storage method safe for callers that bypass HTTP request validation.
+	// An explicit empty value overrides the SQL column default, so normalize it here.
+	if item.Priority == "" {
+		item.Priority = "normal"
+	}
+
 	query := `INSERT INTO maintenance_work_orders
         (work_order_id, prediction_id, machine_id, title, description, priority, assigned_to, due_at)
         SELECT $1, p.prediction_id, p.machine_id, $3, $4, $5, NULLIF($6, ''), $7
