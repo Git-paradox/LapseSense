@@ -8,23 +8,20 @@ import (
 
 	paho "github.com/eclipse/paho.mqtt.golang"
 
-	"github.com/Git-paradox/LapseSense/backend/internal/storage"
 	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
 
 const DefaultTopic = "lapsesense/v1/machines/+/telemetry"
 
-type Consumer struct {
-	client *storageClient
-}
-
-type storageClient interface {
+type telemetryStore interface {
 	Save(context.Context, telemetry.Event) (bool, error)
 }
 
-// NewConsumer creates an MQTT consumer that acknowledges QoS 1 messages only
-// after the database transaction has committed.
-func NewConsumer(brokerURL, clientID, topic string, store storageClient) (*Consumer, error) {
+type Consumer struct {
+	client paho.Client
+}
+
+func NewConsumer(brokerURL, clientID, topic string, store telemetryStore) (*Consumer, error) {
 	if brokerURL == "" {
 		return nil, fmt.Errorf("MQTT broker URL must not be empty")
 	}
@@ -76,7 +73,7 @@ func (consumer *Consumer) Close() {
 	}
 }
 
-func (consumer *Consumer) handleMessage(store storageClient) paho.MessageHandler {
+func (consumer *Consumer) handleMessage(store telemetryStore) paho.MessageHandler {
 	return func(_ paho.Client, message paho.Message) {
 		event, err := telemetry.Decode(message.Payload())
 		if err != nil {
