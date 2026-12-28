@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"net/http"
@@ -13,7 +14,7 @@ func NewAuthMiddleware(operatorKey, analyticsKey string) (func(http.Handler) htt
 	if strings.TrimSpace(operatorKey) == "" || strings.TrimSpace(analyticsKey) == "" {
 		return nil, errors.New("OPERATOR_API_KEY and ANALYTICS_API_KEY must both be configured")
 	}
-	if subtle.ConstantTimeCompare([]byte(operatorKey), []byte(analyticsKey)) == 1 {
+	if secureEqual(operatorKey, analyticsKey) {
 		return nil, errors.New("operator and analytics API keys must be different")
 	}
 
@@ -29,12 +30,12 @@ func NewAuthMiddleware(operatorKey, analyticsKey string) (func(http.Handler) htt
 			}
 
 			provided := bearerToken(r.Header.Get("Authorization"))
-			operatorMatch := subtle.ConstantTimeCompare([]byte(provided), []byte(operatorKey))
-			analyticsMatch := subtle.ConstantTimeCompare([]byte(provided), []byte(analyticsKey))
+			operatorMatch := secureEqual(provided, operatorKey)
+			analyticsMatch := secureEqual(provided, analyticsKey)
 			role := "unauthorized"
-			if provided != "" && operatorMatch == 1 {
+			if provided != "" && operatorMatch {
 				role = "operator"
-			} else if provided != "" && analyticsMatch == 1 {
+			} else if provided != "" && analyticsMatch {
 				role = "analytics"
 			}
 
@@ -62,4 +63,10 @@ func bearerToken(header string) string {
 		return ""
 	}
 	return parts[1]
+}
+
+func secureEqual(left, right string) bool {
+	leftHash := sha256.Sum256([]byte(left))
+	rightHash := sha256.Sum256([]byte(right))
+	return subtle.ConstantTimeCompare(leftHash[:], rightHash[:]) == 1
 }
