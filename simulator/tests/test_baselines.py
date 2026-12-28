@@ -38,6 +38,8 @@ class StatisticalBaselineTests(unittest.TestCase):
         self.assertEqual(scored[1]["model"], "statistical_baseline")
         self.assertEqual(scored[1]["model_version"], "1.0.0")
         self.assertEqual(scored[1]["model_metadata"], metadata)
+        self.assertIn("temperature_c_mean", scored[1]["feature_contributions"])
+        self.assertEqual(scored[1]["feature_contributions"]["temperature_c_mean"], scored[1]["top_feature_z_score"])
 
     def test_baselines_are_separate_per_operating_state(self):
         training = [
