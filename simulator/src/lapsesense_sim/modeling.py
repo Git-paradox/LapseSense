@@ -6,6 +6,7 @@ only and are never included in the detector's input feature matrix.
 
 import math
 import random
+from datetime import datetime, timezone
 from typing import Iterable, Mapping
 
 from .baselines import FEATURE_SUFFIXES
@@ -108,6 +109,19 @@ class IsolationForestDetector:
         self.n_estimators = n_estimators
         self._model = None
         self._feature_names: tuple[str, ...] = ()
+        self._metadata: dict[str, object] | None = None
+
+    @property
+    def metadata(self) -> dict[str, object]:
+        """Return a JSON-safe snapshot describing the fitted model."""
+        if self._metadata is None:
+            raise RuntimeError("fit the detector before requesting model metadata")
+        return {
+            **self._metadata,
+            "features": list(self._metadata["features"]),
+            "parameters": dict(self._metadata["parameters"]),
+            "software": dict(self._metadata["software"]),
+        }
 
     def fit(self, rows: Iterable[Mapping[str, object]]) -> "IsolationForestDetector":
         """Fit only normal-labelled training windows."""
@@ -117,6 +131,7 @@ class IsolationForestDetector:
             raise ValueError("at least two normal-labelled training windows are required")
         names, matrix = _features(normal)
         try:
+            import sklearn
             from sklearn.ensemble import IsolationForest
         except ImportError as exc:
             raise ImportError(
@@ -132,6 +147,19 @@ class IsolationForestDetector:
         model.fit(matrix)
         self._model = model
         self._feature_names = names
+        self._metadata = {
+            "model_name": "isolation_forest",
+            "model_version": "1.0.0",
+            "trained_at": datetime.now(timezone.utc).isoformat(),
+            "training_samples": len(normal),
+            "features": list(names),
+            "parameters": {
+                "contamination": self.contamination,
+                "random_state": self.random_state,
+                "n_estimators": self.n_estimators,
+            },
+            "software": {"scikit_learn": sklearn.__version__},
+        }
         return self
 
     def score(self, rows: Iterable[Mapping[str, object]]) -> list[dict[str, object]]:
@@ -153,8 +181,9 @@ class IsolationForestDetector:
                 **dict(row),
                 "anomaly_score": score,
                 "is_anomaly": prediction == -1,
-                "model": "isolation_forest",
-                "model_version": "1",
+                "model": self._metadata["model_name"],
+                "model_version": self._metadata["model_version"],
+                "model_metadata": self.metadata,
             }
             for row, score, prediction in zip(materialized, scores, predictions)
         ]

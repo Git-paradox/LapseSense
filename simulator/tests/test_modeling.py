@@ -53,6 +53,8 @@ class IsolationForestTests(unittest.TestCase):
         detector = IsolationForestDetector(n_estimators=20)
         with self.assertRaises(RuntimeError):
             detector.score([row("TEST", 1)])
+        with self.assertRaisesRegex(RuntimeError, "fit the detector"):
+            _ = detector.metadata
         with self.assertRaisesRegex(ValueError, "two normal"):
             detector.fit([row("R1", 100, "OVERHEATING")])
 
@@ -72,7 +74,15 @@ class IsolationForestTests(unittest.TestCase):
         ])
         self.assertEqual(len(results), 2)
         self.assertTrue(all(item["model"] == "isolation_forest" for item in results))
-        self.assertTrue(all(item["model_version"] == "1" for item in results))
+        self.assertTrue(all(item["model_version"] == "1.0.0" for item in results))
+        metadata = detector.metadata
+        self.assertEqual(metadata["model_name"], "isolation_forest")
+        self.assertEqual(metadata["training_samples"], 30)
+        self.assertEqual(metadata["parameters"]["n_estimators"], 50)
+        self.assertTrue(metadata["trained_at"].endswith("+00:00"))
+        self.assertEqual(results[0]["model_metadata"], metadata)
+        metadata["features"].append("tampered")
+        self.assertNotIn("tampered", detector.metadata["features"])
         self.assertEqual(results[1]["fault"], "OVERHEATING")
         self.assertGreater(results[1]["anomaly_score"], results[0]["anomaly_score"])
 
