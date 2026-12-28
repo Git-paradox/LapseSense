@@ -312,7 +312,7 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
 | `POST /api/v1/predictions` | Store model predictions |
-| `GET /api/v1/alerts` | List model-generated anomaly alerts |
+| `GET /api/v1/alerts` | List model-generated anomaly alerts |\n| `GET /api/v1/alerts/{predictionID}/evidence` | Retrieve the alert, bounded source telemetry window, model outputs, and linked maintenance history |
 | `POST /api/v1/work-orders` | Create an alert-linked maintenance work order |
 | `GET /api/v1/work-orders` | List maintenance work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
