@@ -1,7 +1,7 @@
 """Tests for prediction API payload construction and worker safety guards."""
 
 import unittest
-from datetime import datetime, timezone
+from unittest.mock import patch
 
 from lapsesense_sim.prediction_worker import (
     PredictionWorkerError,
@@ -9,6 +9,7 @@ from lapsesense_sim.prediction_worker import (
     _require_both_labels,
     _severity,
     build_prediction_payload,
+    fetch_persisted_feature_rows,
 )
 
 
@@ -72,11 +73,50 @@ class PredictionPayloadTests(unittest.TestCase):
             )
 
     def test_validation_and_test_splits_must_be_mixed(self):
-        _require_both_labels(
-            [{"fault": ""}, {"fault": "BEARING_WEAR"}], "validation"
-        )
+        _require_both_labels([{"fault": ""}, {"fault": "BEARING_WEAR"}], "validation")
         with self.assertRaisesRegex(PredictionWorkerError, "both normal and fault"):
             _require_both_labels([{"fault": ""}, {"fault": ""}], "test")
+
+    @patch("lapsesense_sim.prediction_worker._request_json")
+    def test_fetch_maps_nested_telemetry_and_exact_machine_filter(self, request):
+        events = []
+        for sequence in range(1, 9):
+            events.append({
+                "run_id": "018f3e2a-7b4c-7d91-8e6f-1234567890cd",
+                "sequence": sequence,
+                "timestamp": f"2026-12-28T12:00:{sequence:02d}Z",
+                "operating_state": "RUNNING",
+                "sensors": {
+                    "temperature_c": 30.0 + sequence,
+                    "vibration_mm_s": 2.0 + sequence / 10,
+                    "rpm": 1450,
+                    "load_percent": 55,
+                },
+                "fault": None,
+            })
+        request.side_effect = [
+            {"data": [{"machine_id": "MOTOR-001"}, {"machine_id": "MOTOR-010"}],
+             "meta": {"total_pages": 1}},
+            {"data": events, "meta": {"total_pages": 1}},
+        ]
+        rows = fetch_persisted_feature_rows("http://127.0.0.1:8080", machine_id="MOTOR-001")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["machine_id"], "MOTOR-001")
+        self.assertEqual(rows[0]["window_end_sequence"], 8)
+        self.assertEqual(rows[0]["fault"], "")
+        self.assertEqual(request.call_count, 2)
+        self.assertIn("from", request.call_args_list[1].kwargs["params"])
+
+    @patch("lapsesense_sim.prediction_worker._request_json")
+    def test_machine_filter_does_not_accept_partial_match(self, request):
+        request.return_value = {
+            "data": [{"machine_id": "MOTOR-010"}],
+            "meta": {"total_pages": 1},
+        }
+        with self.assertRaisesRegex(PredictionWorkerError, "was not found"):
+            fetch_persisted_feature_rows(
+                "http://127.0.0.1:8080", machine_id="MOTOR-001"
+            )
 
 
 if __name__ == "__main__":
