@@ -11,7 +11,9 @@ import (
 
 func TestWithRequestIDGeneratesAndReturnsServerID(t *testing.T) {
 	handler := WithRequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if RequestID(r) == "" { t.Fatal("request ID missing from context") }
+		if RequestID(r) == "" {
+			t.Fatal("request ID missing from context")
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
@@ -27,7 +29,9 @@ func TestWithRequestIDGeneratesAndReturnsServerID(t *testing.T) {
 func TestRequestMetricsRecordRouteAndStatus(t *testing.T) {
 	defaultRequestMetrics = newRequestMetrics()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /test/{id}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) })
+	mux.HandleFunc("GET /test/{id}", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
 	handler := WithRequestMetrics(mux)
 	handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/test/secret-id", nil))
 	response := httptest.NewRecorder()
