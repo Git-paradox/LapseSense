@@ -64,7 +64,7 @@ func TestGetDiagnosisContextSeparatesFactsFromInterpretation(t *testing.T) {
 		"\"source\":\"stored_anomaly_model_output\"",
 		"\"anomaly_score\":0.82",
 		"\"threshold\":0.61",
-		"\"root cause\"",
+		"physical root cause",
 	} {
 		if !strings.Contains(body, required) {
 			t.Errorf("diagnosis context missing %q: %s", required, body)
