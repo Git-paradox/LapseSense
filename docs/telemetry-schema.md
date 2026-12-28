@@ -50,6 +50,14 @@ The `fault` field is ground truth produced by the simulator. It describes the sc
 
 A future analytics component must publish its own prediction separately, including model/version metadata and a confidence or score where appropriate. Keeping these concepts separate allows us to evaluate precision, recall, false positives, and detection delay.
 
+## MQTT transport
+
+When MQTT transport is enabled, the JSON event is published as the message payload. The default topic is:
+
+`lapsesense/machines/telemetry`
+
+The default Quality of Service is QoS 1 (at-least-once delivery). Consumers should therefore be prepared to handle a repeated event. The per-machine `sequence` field can help detect duplicates and gaps.
+
 ## Versioning
 
 This is the initial schema. Before introducing breaking changes, we'll define a versioning strategy and update the simulator, backend, analytics service, and documentation together.
