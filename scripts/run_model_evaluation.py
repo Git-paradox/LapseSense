@@ -21,9 +21,9 @@ def build_profiles() -> list[MachineProfile]:
     """Create a fixed, balanced fleet with normal and injected-fault runs."""
     profiles = []
     for index in range(30):
-        if index < 20:
+        if index < 10:
             fault = "normal"
-        elif index < 25:
+        elif index < 20:
             fault = "bearing_wear"
         else:
             fault = "overheating"
