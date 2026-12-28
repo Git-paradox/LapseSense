@@ -258,6 +258,9 @@ def main() -> None:
     parser.add_argument("--model", choices=("both", "statistical_baseline", "isolation_forest"),
                         default="both")
     args = parser.parse_args()
+    api_key = os.environ.get("ANALYTICS_API_KEY", "")
+    if not api_key.strip():
+        parser.error("ANALYTICS_API_KEY must be set to submit authenticated predictions")
     summary = run_prediction_worker(args.api_url, lookback_hours=args.lookback_hours,
                                     machine_id=args.machine_id, seed=args.seed,
                                     model_choice=args.model, api_key=api_key)
