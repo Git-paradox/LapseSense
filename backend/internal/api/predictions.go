@@ -1,11 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"math"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,11 +16,6 @@ import (
 )
 
 var predictionUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`)
-
-type predictionStore interface {
-	SavePrediction(ctx context.Context, prediction storage.Prediction) (bool, error)
-	ListAlerts(ctx context.Context, machineID string, limit int) ([]storage.AlertSummary, error)
-}
 
 func (handler *Handler) createPrediction(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
@@ -101,16 +99,10 @@ func validatePrediction(prediction storage.Prediction) error {
 		math.IsNaN(prediction.Threshold) || math.IsInf(prediction.Threshold, 0) {
 		return errors.New("anomaly_score_and_threshold_must_be_finite")
 	}
-	if prediction.FeatureContributions == nil {
-		prediction.FeatureContributions = map[string]float64{}
-	}
 	for name, value := range prediction.FeatureContributions {
 		if strings.TrimSpace(name) == "" || math.IsNaN(value) || math.IsInf(value, 0) {
 			return errors.New("feature_contributions_must_have_nonempty_names_and_finite_values")
 		}
-	}
-	if prediction.ModelMetadata == nil {
-		prediction.ModelMetadata = map[string]any{}
 	}
 	if prediction.IsAnomaly {
 		if prediction.Severity == nil {
