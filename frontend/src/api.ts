@@ -54,3 +54,13 @@ export async function getTelemetry(
 }
 
 export { API_BASE };
+
+export function subscribeTelemetry(machineId: string, onEvent: (event: Telemetry) => void, onStatus: (connected: boolean) => void): () => void {
+  const source = new EventSource(`${API_BASE}/api/v1/machines/${encodeURIComponent(machineId)}/stream`);
+  source.onopen = () => onStatus(true);
+  source.onmessage = (message) => {
+    try { onEvent(JSON.parse(message.data) as Telemetry); } catch { /* Ignore malformed stream frames. */ }
+  };
+  source.onerror = () => onStatus(false);
+  return () => source.close();
+}
