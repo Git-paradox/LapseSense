@@ -12,7 +12,9 @@ func TestStreamHubFiltersByMachineAndUnsubscribes(t *testing.T) {
 	hub.Publish("MACHINE-001", []byte(`{"event_id":"expected"}`))
 	select {
 	case payload := <-updates:
-		if string(payload) != `{"event_id":"expected"}` { t.Fatalf("payload = %s", payload) }
+		if string(payload) != `{"event_id":"expected"}` {
+			t.Fatalf("payload = %s", payload)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("timed out waiting for matching machine event")
 	}
@@ -27,7 +29,9 @@ func TestStreamHubDoesNotBlockOnSlowSubscriber(t *testing.T) {
 	defer unsubscribe()
 	done := make(chan struct{})
 	go func() {
-		for i := 0; i < 1000; i++ { hub.Publish("MACHINE-001", []byte("event")) }
+		for i := 0; i < 1000; i++ {
+			hub.Publish("MACHINE-001", []byte("event"))
+		}
 		close(done)
 	}()
 	select {
