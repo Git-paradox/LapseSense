@@ -15,36 +15,42 @@ const (
 type SequenceTracker struct {
 	mu       sync.Mutex
 	lastSeen map[string]uint64
+	eventIDs map[string]struct{}
 }
 
 func NewSequenceTracker() *SequenceTracker {
 	return &SequenceTracker{
 		lastSeen: make(map[string]uint64),
+		eventIDs: make(map[string]struct{}),
 	}
 }
 
-// Observe records an event sequence for a machine and classifies its position.
-// This tracker is process-local; durable sequence tracking will come with storage.
-func (tracker *SequenceTracker) Observe(machineID string, sequence uint64) SequenceStatus {
+// Observe tracks event identity and sequence per machine/run in process memory.
+// Durable deduplication across restarts is intentionally deferred to Phase 2.
+func (tracker *SequenceTracker) Observe(event Event) SequenceStatus {
 	tracker.mu.Lock()
 	defer tracker.mu.Unlock()
 
-	last, exists := tracker.lastSeen[machineID]
+	if _, exists := tracker.eventIDs[event.EventID]; exists {
+		return SequenceDuplicate
+	}
+	tracker.eventIDs[event.EventID] = struct{}{}
+
+	key := event.MachineID + "\x00" + event.RunID
+	last, exists := tracker.lastSeen[key]
 	if !exists {
-		tracker.lastSeen[machineID] = sequence
+		tracker.lastSeen[key] = event.Sequence
 		return SequenceFirst
 	}
 
 	switch {
-	case sequence == last:
-		return SequenceDuplicate
-	case sequence < last:
+	case event.Sequence <= last:
 		return SequenceOutOfOrder
-	case sequence > last+1:
-		tracker.lastSeen[machineID] = sequence
+	case event.Sequence > last+1:
+		tracker.lastSeen[key] = event.Sequence
 		return SequenceGap
 	default:
-		tracker.lastSeen[machineID] = sequence
+		tracker.lastSeen[key] = event.Sequence
 		return SequenceNext
 	}
 }
