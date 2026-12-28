@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { API_BASE, getAlerts, getAlertsPage, getMachinesPage, getTelemetry, subscribeTelemetry, updateAlert, createWorkOrder as createWorkOrderRequest, getWorkOrdersPage, updateWorkOrder as updateWorkOrderRequest, type Alert, type Machine, type Telemetry, type WorkOrder, type PageMeta } from "./api";
 
 function formatTime(value: string): string {
@@ -85,10 +85,11 @@ export default function App() {
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
       setError("");
-      const data = await getMachines(signal);
-      setMachines(data);
-      setSelectedId((current) => current && data.some((machine) => machine.machine_id === current)
-        ? current : data[0]?.machine_id ?? "");
+      const result = await getMachinesPage(query, machinePage, 50, signal);
+      setMachines(result.data);
+      setMachineMeta(result.meta);
+      setSelectedId((current) => current && result.data.some((machine) => machine.machine_id === current)
+        ? current : result.data[0]?.machine_id ?? "");
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === "AbortError")) {
         setError(cause instanceof Error ? cause.message : "Unable to load machines.");
@@ -96,7 +97,7 @@ export default function App() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [query, machinePage]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -145,11 +146,12 @@ export default function App() {
         setAlertsError("");
         setAlertsLoading(true);
         const [nextAlerts, nextOrders] = await Promise.all([
-          getAlerts(alertMachineFilter, 200, controller.signal),
-          getWorkOrders(alertMachineFilter, "", 200, controller.signal),
+          getAlertsPage(alertMachineFilter, alertStatusFilter === "all" ? "" : alertStatusFilter, severityFilter === "all" ? "" : severityFilter, alertPage, 100, controller.signal),
+          getWorkOrdersPage(alertMachineFilter, "", "", 1, 200, controller.signal),
         ]);
-        setAlerts(nextAlerts);
-        setWorkOrders(nextOrders);
+        setAlerts(nextAlerts.data);
+        setAlertMeta(nextAlerts.meta);
+        setWorkOrders(nextOrders.data);
       } catch (cause) {
         if (!(cause instanceof DOMException && cause.name === "AbortError")) {
           setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts.");
@@ -165,12 +167,9 @@ export default function App() {
 
   const selected = machines.find((machine) => machine.machine_id === selectedId);
   const latest = events[0];
-  const filtered = useMemo(() => machines.filter((machine) =>
-    machine.machine_id.toLowerCase().includes(query.toLowerCase())), [machines, query]);
+  const filtered = machines;
   const faultCount = events.filter((event) => Boolean(event.fault)).length;
-  const visibleAlerts = alerts.filter((alert) =>
-    (severityFilter === "all" || alert.severity === severityFilter) &&
-    (alertStatusFilter === "all" || (alertStatusFilter === "active" ? alert.status !== "resolved" : alert.status === alertStatusFilter)));
+  const visibleAlerts = alerts;
 
   const saveAlert = async (alert: Alert, status: Alert["status"]) => {
     setSavingAlert(alert.prediction_id);
