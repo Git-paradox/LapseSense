@@ -20,14 +20,14 @@ type EvidenceWindow struct {
 // EvidenceTelemetry deliberately excludes simulator fault labels: they are ground truth,
 // not measurements available to an operator or a generated diagnosis.
 type EvidenceTelemetry struct {
-	EventID        string                  `json:"event_id"`
-	SchemaVersion  int                     `json:"schema_version"`
-	RunID          string                  `json:"run_id"`
-	MachineID      string                  `json:"machine_id"`
-	Timestamp      time.Time               `json:"timestamp"`
-	IngestedAt     time.Time               `json:"ingested_at"`
-	Sequence       int64                   `json:"sequence"`
-	OperatingState string                  `json:"operating_state"`
+	EventID        string                   `json:"event_id"`
+	SchemaVersion  int                      `json:"schema_version"`
+	RunID          string                   `json:"run_id"`
+	MachineID      string                   `json:"machine_id"`
+	Timestamp      time.Time                `json:"timestamp"`
+	IngestedAt     time.Time                `json:"ingested_at"`
+	Sequence       int64                    `json:"sequence"`
+	OperatingState string                   `json:"operating_state"`
 	Sensors        telemetry.SensorReadings `json:"sensors"`
 }
 
