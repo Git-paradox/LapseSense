@@ -47,19 +47,13 @@ func TestRateLimitMiddlewareEnforcesBurstAndReturnsRetryAfter(t *testing.T) {
 	}
 }
 
-func TestRateLimitMiddlewareRefillsTokensAndSeparatesSourceIPs(t *testing.T) {
-	middleware, err := NewRateLimitMiddleware(60, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestIPRateLimiterRefillsTokensAndSeparatesSourceIPs(t *testing.T) {
 	limiter := &ipRateLimiter{
 		buckets: make(map[string]*rateBucket),
 		rate: 1, burst: 1, maxPeers: maxTrackedClients,
 	}
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
 	limiter.now = func() time.Time { return now }
-	// Install the deterministic limiter used by this test in the middleware.
-	_ = middleware
 	wrapped := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			allowed, _ := limiter.allow(requestIP(r.RemoteAddr), limiter.now())
