@@ -33,6 +33,9 @@ export type Alert = {
   anomaly_score: number;
   threshold: number;
   severity: "low" | "medium" | "high";
+  status: "open" | "acknowledged" | "resolved";
+  assigned_to: string | null;
+  updated_at: string;
   top_feature: string | null;
   top_feature_contribution: number | null;
   feature_contributions: Record<string, number>;
@@ -67,6 +70,17 @@ export async function getTelemetry(
     `/api/v1/machines/${encodeURIComponent(machineId)}/telemetry?${params}`,
     signal,
   )).data;
+}
+
+export async function updateAlert(predictionId: string, status: Alert["status"], assignedTo: string): Promise<Alert> {
+  const response = await fetch(`${API_BASE}/api/v1/alerts/${encodeURIComponent(predictionId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, assigned_to: assignedTo }),
+  });
+  if (!response.ok) throw new Error(`Alert update failed (${response.status})`);
+  const result = await response.json() as { data: Alert };
+  return result.data;
 }
 
 export async function getAlerts(machineId = "", limit = 100, signal?: AbortSignal): Promise<Alert[]> {
