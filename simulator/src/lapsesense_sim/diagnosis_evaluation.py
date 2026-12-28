@@ -90,6 +90,8 @@ def evaluate_diagnosis_response(
     predicted_at = _timestamp(interpretation.get("predicted_at"))
     freshness_points = timestamps + ([predicted_at] if predicted_at else [])
     freshness_valid = bool(timestamps) and predicted_at is not None
+    if freshness_valid and any(point > now for point in timestamps + [predicted_at]):
+        freshness_valid = False
     context_age = None
     if freshness_valid:
         context_age = (now - min(freshness_points)).total_seconds()
