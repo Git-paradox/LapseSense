@@ -83,7 +83,7 @@ Goal: provide grounded diagnostic assistance.
 Exit: summaries cite source events and do not invent measurements.
 
 ## Phase 7 — Production engineering and portfolio release
-- Security review and threat model.
+- [x] Complete architecture-based security review and threat model; document assets, trust boundaries, abuse cases, current controls, residual risks, and ordered remediation gates.
 - Authentication and role-based authorization.
 - Rate and input-size limits.
 - Metrics, traces, structured logs, and dashboards.
