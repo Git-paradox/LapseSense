@@ -159,3 +159,45 @@ The evidence response intentionally excludes the simulator `fault` field. That f
 - `model_interpretation` contains the stored model name/version, anomaly score, threshold, severity, feature contributions, and metadata. Its meaning is limited to what the model output supports.
 
 The endpoint does not generate a natural-language root-cause diagnosis. It includes caveats that model scores do not establish physical causation and that maintenance history is an operational record. Simulator `fault` labels remain excluded from the operator context because they are synthetic ground truth, not observed sensor evidence. The older evidence endpoint remains available and unchanged for compatibility.
+
+
+## Diagnosis response grounding evaluation
+
+The Python helper `lapsesense_sim.diagnosis_evaluation.evaluate_diagnosis_response` and CLI `scripts/evaluate_diagnosis_response.py` provide a deterministic structural audit for candidate assistant responses. The input document contains the `context` object returned in the diagnosis-context API's `data` field, a `response.claims` list, and optional `evaluated_at` and `max_age_seconds` values.
+
+Each claim must include non-empty `text`, a supported `kind` (`telemetry`, `model_interpretation`, or `maintenance_history`), and one or more source references. References must resolve to event IDs, available model fields, or a linked work-order ID in the supplied context. Unknown, missing, or wrong-source references fail the evaluation. Root-cause and physical-condition/measurement claim kinds are prohibited because the context contains synthetic telemetry and model interpretation, not verified physical diagnoses.
+
+Freshness is evaluated against the oldest timestamp among the prediction and included telemetry events. Missing, invalid, or future timestamps fail closed. The maximum age is configurable and defaults to 300 seconds. This is a policy threshold for the evaluation run, not a claim that a source is intrinsically stale in every use case.
+
+Example input JSON:
+
+```json
+{
+  "context": {
+    "facts": {
+      "source": "simulator_persisted_telemetry",
+      "is_physical_measurement": false,
+      "telemetry": [{"event_id": "event-001", "timestamp": "2026-12-28T14:59:00Z"}],
+      "maintenance_history": null
+    },
+    "model_interpretation": {
+      "predicted_at": "2026-12-28T14:59:00Z",
+      "anomaly_score": 0.82,
+      "threshold": 0.61
+    }
+  },
+  "response": {
+    "claims": [{
+      "claim_id": "c1",
+      "kind": "model_interpretation",
+      "text": "The model score exceeds its threshold.",
+      "evidence_refs": ["model:anomaly_score", "model:threshold"]
+    }]
+  },
+  "max_age_seconds": 300
+}
+```
+
+Run it with `python scripts/evaluate_diagnosis_response.py input.json --output report.json`. The command exits non-zero when any claim is unsupported/prohibited, provenance is invalid, or context is stale.
+
+Important limitation: this is a structural provenance and freshness gate. It verifies that citations exist and match their declared source category; it does not perform semantic entailment or prove that natural-language claim text is actually supported by the cited values. A passing report must not be described as proof that hallucinations are impossible.
