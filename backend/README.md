@@ -1,13 +1,13 @@
 # LapseSense Go Backend
 
-The Go backend currently runs the MQTT ingestion consumer and a read-only HTTP API in one process.
+The Go backend runs the MQTT telemetry consumer and HTTP API in one process. It persists telemetry, broadcasts best-effort live updates, accepts model predictions, and exposes a read-only alert feed.
 
 ## Requirements
 
 - Go 1.23+
 - Docker Desktop with Docker Compose
 
-## Start infrastructure
+## Start infrastructure and apply migrations
 
 From the repository root:
 
@@ -15,11 +15,14 @@ From the repository root:
 docker compose up -d postgres mosquitto
 ```
 
-Apply the schema migration once to a fresh database:
+On a fresh database, apply both migrations in order:
 
 ```powershell
-docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1 < backend/migrations/000001_initial_telemetry.sql
+Get-Content -Raw .\backend\migrations\000001_initial_telemetry.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000002_anomaly_predictions.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
+
+Do not reapply migrations on every start. The first migration creates machine, run and telemetry tables; the second creates durable model-prediction storage.
 
 ## Run the backend
 
@@ -27,7 +30,6 @@ From the repository root:
 
 ```powershell
 cd backend
-go mod tidy
 go test -race ./...
 go run ./cmd/ingestor
 ```
@@ -44,53 +46,64 @@ The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API o
 
 ## HTTP API
 
-### Liveness
+| Method and path | Purpose |
+|---|---|
+| `GET /healthz` | Process liveness |
+| `GET /readyz` | PostgreSQL readiness |
+| `GET /api/v1/machines` | Machine inventory and event counts |
+| `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
+| `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
+| `POST /api/v1/predictions` | Persist a model prediction |
+| `GET /api/v1/alerts` | List anomalous predictions |
 
-`GET /healthz`
+### Telemetry history
 
-Returns HTTP 200 when the process is responding. It does not check dependencies.
+`GET /api/v1/machines/{machineID}/telemetry`
 
-### Readiness
+- `from`: optional RFC3339 start timestamp, inclusive; defaults to 24 hours ago.
+- `to`: optional RFC3339 end timestamp, exclusive; defaults to now.
+- `limit`: 1–500; defaults to 100.
 
-`GET /readyz`
-
-Returns HTTP 200 when PostgreSQL responds to a ping, otherwise HTTP 503.
-
-### List machines
-
-`GET /api/v1/machines`
-
-Returns registered machines with creation time, last-seen time and persisted event count.
+Results are newest first.
 
 ### Live telemetry stream
 
 `GET /api/v1/machines/{machineID}/stream`
 
-Opens a Server-Sent Events connection for one machine. Each newly persisted MQTT event is sent as a JSON `data` frame. The stream sends a keep-alive comment every 20 seconds and closes when the client disconnects. Events are broadcast in-process only; reconnecting clients should reload history to fill any gap. A slow subscriber may miss frames if its bounded buffer fills, so SSE is a live update channel rather than a durable event log.
+Each newly persisted MQTT event is sent as a JSON SSE `data` frame. A keep-alive comment is sent every 20 seconds. Events are broadcast in-process only; reconnecting clients should reload history to fill any gap. A slow subscriber may miss frames if its bounded buffer fills, so SSE is not a durable event log.
 
-### Read telemetry history
+### Submit model predictions
 
-`GET /api/v1/machines/{machineID}/telemetry`
+`POST /api/v1/predictions`
 
-Query parameters:
+Accepts a JSON prediction containing stable `prediction_id`, `machine_id`, `run_id`, `predicted_at`, `model_name`, `model_version`, `anomaly_score`, `threshold`, and `is_anomaly`. Optional fields retain feature contributions and model metadata. Anomalies require a producer-supplied severity (`low`, `medium`, or `high`); normal predictions must have `severity: null`.
 
-- `from`: optional RFC3339 start timestamp, inclusive. Defaults to 24 hours before the current time.
-- `to`: optional RFC3339 end timestamp, exclusive. Defaults to the current time.
-- `limit`: optional integer from 1 to 500. Defaults to 100.
+New predictions return HTTP 201. Repeated prediction IDs return HTTP 200 with `inserted: false`, making retries idempotent. The machine and run must already exist in telemetry storage. Request bodies are limited to 64 KiB and unknown fields are rejected.
 
-Results are ordered newest first. The response includes the applied range, limit and result count. Requests with invalid timestamps, reversed ranges or invalid limits receive HTTP 400.
+### List alerts
 
-Examples:
+`GET /api/v1/alerts`
+
+Returns only records whose model producer set `is_anomaly: true`, newest first.
+
+- `machine_id`: optional machine filter.
+- `limit`: 1–200; defaults to 100.
+
+Alerts include model identity, score, threshold, severity and stored explanation metadata. Acknowledgement, assignment, resolution and maintenance work orders are not yet implemented.
+
+See [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples.
+
+## Examples
 
 ```powershell
 curl.exe http://127.0.0.1:8080/healthz
 curl.exe http://127.0.0.1:8080/readyz
 curl.exe http://127.0.0.1:8080/api/v1/machines
 curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?limit=50"
-curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z"
+curl.exe "http://127.0.0.1:8080/api/v1/alerts?machine_id=MACHINE-001&limit=25"
 ```
 
-The API is intentionally read-only and bound to localhost by default. Browser CORS requests are restricted to the local Vite development and preview origins (localhost and 127.0.0.1 on ports 5173 and 4173). Authentication, authorization, pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
+The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. Authentication, authorization, server-side pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
 
 ## Tests
 
@@ -100,8 +113,8 @@ From the backend directory:
 go test -race -count=1 ./...
 ```
 
-The storage integration test runs when `TEST_DATABASE_URL` is configured and the initial migration has been applied. API handler tests use a fake storage implementation and do not require PostgreSQL.
+PostgreSQL integration tests run when `TEST_DATABASE_URL` is configured and both migrations have been applied. API handler tests use a fake storage implementation and do not require PostgreSQL.
 
 ## Current limitations
 
-All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. Live SSE delivery is in-process and best-effort; PostgreSQL remains the source of truth.
+All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. The prediction API is now available, but the analytics runner does not automatically submit its outputs yet. SSE delivery is in-process and best-effort; PostgreSQL remains the source of truth.
