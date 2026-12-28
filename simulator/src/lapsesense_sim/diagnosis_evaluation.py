@@ -81,15 +81,23 @@ def evaluate_diagnosis_response(
 
     telemetry = facts.get("telemetry")
     timestamps: list[datetime] = []
+    telemetry_count = len(telemetry) if isinstance(telemetry, list) else 0
+    invalid_telemetry_timestamps = 0
     if isinstance(telemetry, list):
         for event in telemetry:
-            if isinstance(event, Mapping):
-                parsed = _timestamp(event.get("timestamp"))
-                if parsed is not None:
-                    timestamps.append(parsed)
+            parsed = _timestamp(event.get("timestamp")) if isinstance(event, Mapping) else None
+            if parsed is None:
+                invalid_telemetry_timestamps += 1
+            else:
+                timestamps.append(parsed)
     predicted_at = _timestamp(interpretation.get("predicted_at"))
     freshness_points = timestamps + ([predicted_at] if predicted_at else [])
-    freshness_valid = bool(timestamps) and predicted_at is not None
+    freshness_valid = (
+        telemetry_count > 0
+        and invalid_telemetry_timestamps == 0
+        and len(timestamps) == telemetry_count
+        and predicted_at is not None
+    )
     if freshness_valid and any(point > now for point in timestamps + [predicted_at]):
         freshness_valid = False
     context_age = None
@@ -117,11 +125,11 @@ def evaluate_diagnosis_response(
             unsupported += 1
             issues.append({"claim_id": claim_id, "code": "empty_claim", "detail": "claim text is required"})
             continue
-        if kind in PROHIBITED_KINDS:
+        if isinstance(kind, str) and kind in PROHIBITED_KINDS:
             prohibited += 1
             issues.append({"claim_id": claim_id, "code": "prohibited_claim_kind", "detail": str(kind)})
             continue
-        prefix = SUPPORTED_KINDS.get(kind)
+        prefix = SUPPORTED_KINDS.get(kind) if isinstance(kind, str) else None
         if prefix is None or not isinstance(refs, list) or not refs:
             unsupported += 1
             issues.append({"claim_id": claim_id, "code": "missing_or_unsupported_evidence", "detail": "claim kind and at least one evidence reference are required"})
