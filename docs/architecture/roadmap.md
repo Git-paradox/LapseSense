@@ -28,9 +28,9 @@ Goal: persist telemetry and expose reliable history queries.
 - Define migrations and indexes.
 - Store machine registry, telemetry, simulator runs, and ingestion metadata.
 - Implement idempotency with a stable event identity.
-- [x] Add machine inventory and time-range telemetry query endpoints.
-- [x] Add database integration and migration tests.
-- [x] Add liveness and database-readiness endpoints.
+- [ ] Add machine inventory and time-range telemetry query endpoints.
+- [ ] Add database integration and migration tests for history queries.
+- [ ] Add liveness and database-readiness endpoints.
 Exit: backend restart does not lose accepted events; duplicate delivery creates no duplicate rows; API history matches stored events.
 
 ## Phase 3 — Virtual factory simulator
