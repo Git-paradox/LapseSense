@@ -63,7 +63,7 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 		t.Fatalf("duplicate SavePrediction() = inserted %v, err %v; want false, nil", inserted, err)
 	}
 
-	alerts, err := store.ListAlerts(ctx, machineID, 10)
+	alerts, err := store.ListAlerts(ctx, machineID, "", "", 10, 0)
 	if err != nil {
 		t.Fatalf("ListAlerts() error = %v", err)
 	}
