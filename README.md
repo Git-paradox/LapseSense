@@ -365,7 +365,7 @@ LapseSense is a local-development-only simulation. The HTTP API requires separat
 
 ## Documentation and contribution
 
-- [Architecture and programme overview](docs/architecture/README.md)
+- [Architecture and programme overview](docs/architecture/README.md)\n- [Load and soak testing runbook](docs/testing/load-and-soak.md)
 - [Security review and threat model](docs/security/threat-model.md)
 - [Engineering roadmap](docs/architecture/roadmap.md)
 - [Telemetry schema](docs/telemetry-schema.md)
