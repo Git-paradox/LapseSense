@@ -95,7 +95,7 @@ Returns only records whose model producer set `is_anomaly: true`, newest first.
 - `machine_id`: optional machine filter.
 - `limit`: 1–200; defaults to 100.
 
-Alerts include model identity, score, threshold, severity, stored explanation metadata, workflow status and assignee. Status can be `open`, `acknowledged`, or `resolved`. `assigned_to` is an optional operator label (maximum 120 characters); send an empty string to clear it. The endpoint is not authenticated and is intended only for local development until the security phase is complete.
+Alerts include model identity, score, threshold, severity, stored explanation metadata, workflow status and assignee. Status can be `open`, `acknowledged`, or `resolved`. `assigned_to` is an optional operator label (maximum 120 characters); send an empty string to clear it. The endpoint is not authenticated and is intended only for local development. Do not expose it to an untrusted network.
 
 Machine inventory accepts `search` (case-insensitive machine ID substring), `page` (default 1), and `limit` (1–200, default 50). Work-order listing accepts `machine_id`, `status`, and `priority` filters, plus `page` (default 1) and `limit` (1–200, default 100). Both return the same pagination metadata.\n\nSee [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples. Work orders can be created only from stored anomalous predictions; each alert can have at most one work order. Status is `open`, `in_progress`, `completed`, or `cancelled`. Completion timestamps are set and cleared consistently when work orders move between states.
 
@@ -110,7 +110,7 @@ curl.exe "http://127.0.0.1:8080/api/v1/alerts?machine_id=MACHINE-001&limit=25"
 curl.exe -X PATCH http://127.0.0.1:8080/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab -H "Content-Type: application/json" -d "{\"status\":\"acknowledged\",\"assigned_to\":\"operator@example.test\"}"
 ```
 
-The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. List endpoints use bounded offset pagination; concurrent inserts can shift later pages, so clients should refresh when consistency matters. Authentication, authorization, and remote deployment hardening are not yet implemented; do not expose it publicly.
+The API is intentionally bound to localhost by default. CORS permits only the local Vite development and preview origins. List endpoints use bounded offset pagination; concurrent inserts can shift later pages, so clients should refresh when consistency matters. Authentication, authorization, and remote deployment hardening are not yet implemented; do not expose it to a LAN or public network. See [the security threat model](../docs/security/threat-model.md) for current risks and remediation gates.
 
 ## Tests
 
