@@ -35,6 +35,14 @@ def build_parser():
         help="Telemetry events per machine; 0 runs continuously",
     )
     parser.add_argument("--interval", type=float, default=1.0)
+    parser.add_argument(
+        "--speed", type=float, default=1.0,
+        help="Simulation speed multiplier; 2.0 runs twice as fast (default: 1.0)",
+    )
+    parser.add_argument(
+        "--replay", action="store_true",
+        help="Use deterministic run/event IDs and timestamps for repeatable output",
+    )
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument(
         "--transport",
@@ -71,8 +79,16 @@ def create_machines(args):
     machines = []
     for index, machine_id in enumerate(machine_ids):
         seed = None if args.seed is None else args.seed + index
+        if args.replay and seed is None:
+            seed = 0
         machines.append(
-            VirtualMachine(machine_id=machine_id, fault=args.fault, seed=seed)
+            VirtualMachine(
+                machine_id=machine_id,
+                fault=args.fault,
+                seed=seed,
+                replay=args.replay,
+                replay_interval=args.interval / args.speed,
+            )
         )
     return machines
 
@@ -85,6 +101,8 @@ def main():
         parser.error("--count must be non-negative")
     if args.interval <= 0:
         parser.error("--interval must be positive")
+    if args.speed <= 0:
+        parser.error("--speed must be positive")
     if not 1 <= args.broker_port <= 65535:
         parser.error("--broker-port must be between 1 and 65535")
     if args.topic and args.machine_count != 1:
@@ -139,7 +157,7 @@ def main():
 
             generated += 1
             if args.count == 0 or generated < args.count:
-                time.sleep(args.interval)
+                time.sleep(args.interval / args.speed)
     except KeyboardInterrupt:
         pass
     finally:

@@ -48,6 +48,14 @@ The topic's machine identifier must match the payload's `machine_id`.
 
 The accepted ranges are validation guardrails for this simulator contract, not claims about every real industrial machine.
 
+## Deterministic replay
+
+The simulator CLI supports a `--speed` multiplier to scale the wall-clock delay between ticks. For example, `--interval 1 --speed 2` emits one tick every 0.5 seconds; the default speed is 1.0. Simulation speed changes pacing, not the number or order of generated ticks.
+
+Use `--replay` with a fixed machine configuration and seed to reproduce the complete generated event stream. Replay derives stable run and event UUIDs from the machine identity, seed, and sequence, and anchors timestamps at 2000-01-01T00:00:00Z with the configured simulated tick interval. If no seed is supplied in replay mode, seed 0 is used. Replay is intended for repeatable tests and dataset generation; do not use replay identities for independent production-like runs that need unique event IDs.
+
+Without `--replay`, run IDs, event IDs, and timestamps retain their normal per-run behaviour.
+
 ## Fault labels: ground truth, not prediction
 
 - `null`: no fault injected.
