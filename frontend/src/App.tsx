@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE, getMachines, getTelemetry, subscribeTelemetry, type Machine, type Telemetry } from "./api";
+import { API_BASE, getAlerts, getMachines, getTelemetry, subscribeTelemetry, type Alert, type Machine, type Telemetry } from "./api";
 
 function formatTime(value: string): string {
   if (!value || value.startsWith("0001-")) return "No events yet";
@@ -47,6 +47,12 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [range, setRange] = useState("24h");
   const [streamConnected, setStreamConnected] = useState(false);
+  const [view, setView] = useState<"factory" | "alerts">("factory");
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [alertsError, setAlertsError] = useState("");
+  const [severityFilter, setSeverityFilter] = useState("all");
+  const [alertMachineFilter, setAlertMachineFilter] = useState("");
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -103,24 +109,68 @@ export default function App() {
     }, setStreamConnected);
   }, [selectedId]);
 
+  useEffect(() => {
+    if (view !== "alerts") return;
+    const controller = new AbortController();
+    const loadAlerts = async () => {
+      try {
+        setAlertsError("");
+        setAlertsLoading(true);
+        setAlerts(await getAlerts(alertMachineFilter, 200, controller.signal));
+      } catch (cause) {
+        if (!(cause instanceof DOMException && cause.name === "AbortError")) {
+          setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setAlertsLoading(false);
+      }
+    };
+    void loadAlerts();
+    const timer = window.setInterval(() => void loadAlerts(), 30000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [view, alertMachineFilter]);
+
   const selected = machines.find((machine) => machine.machine_id === selectedId);
   const latest = events[0];
   const filtered = useMemo(() => machines.filter((machine) =>
     machine.machine_id.toLowerCase().includes(query.toLowerCase())), [machines, query]);
   const faultCount = events.filter((event) => Boolean(event.fault)).length;
+  const visibleAlerts = alerts.filter((alert) => severityFilter === "all" || alert.severity === severityFilter);
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <a className="brand" href="#" aria-label="LapseSense home"><span className="brand-mark">L</span><span>LapseSense<small>INDUSTRIAL INTELLIGENCE</small></span></a>
         <div className="nav-label">WORKSPACE</div>
-        <button className="nav-item active"><span>▦</span> Factory overview</button>
+        <button className={view === "factory" ? "nav-item active" : "nav-item"} onClick={() => setView("factory")}><span>▦</span> Factory overview</button>
+        <button className={view === "alerts" ? "nav-item active" : "nav-item"} onClick={() => setView("alerts")}><span>!</span> Anomaly alerts</button>
         <div className="sidebar-bottom"><span className="status-dot" /> Simulation environment <small>SOFTWARE ONLY</small></div>
       </aside>
 
       <main className="main-content">
         <header className="topbar"><div><span className="eyebrow">OPERATIONS / OVERVIEW</span><h1>Factory overview</h1></div><div className="connection"><span className="status-dot" /> API endpoint <code>{API_BASE}</code></div></header>
 
+        {view === "alerts" ? (
+          <section className="panel alerts-panel">
+            <div className="panel-heading"><div><span className="eyebrow">MODEL OUTPUTS</span><h2>Anomaly alerts</h2></div><span className="count-pill">{alerts.length} ALERTS · AUTO-REFRESH 30S</span></div>
+            <p className="alerts-intro">Only model predictions marked anomalous by the producer appear here. Simulator fault labels are kept separate.</p>
+            <div className="alert-filters">
+              <label>Machine <select value={alertMachineFilter} onChange={(event) => setAlertMachineFilter(event.target.value)}><option value="">All machines</option>{machines.map((machine) => <option key={machine.machine_id} value={machine.machine_id}>{machine.machine_id}</option>)}</select></label>
+              <label>Severity <select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}><option value="all">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+              <button className="range-button" onClick={() => void getAlerts(alertMachineFilter, 200).then(setAlerts).catch((cause: unknown) => setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts."))}>Refresh now</button>
+            </div>
+            {alertsError && <div className="alert error" role="alert">{alertsError}</div>}
+            {alertsLoading && alerts.length === 0 ? <div className="empty-state">Loading model alerts…</div> : visibleAlerts.length === 0 ? <div className="empty-state">{alerts.length === 0 ? "No model-generated anomaly alerts have been stored yet." : "No alerts match this severity filter."}</div> : (
+              <div className="alert-list">{visibleAlerts.map((alert) => <article className="alert-card" key={alert.prediction_id}>
+                <div className="alert-card-top"><div><span className="eyebrow">{alert.machine_id} · {alert.model_name} v{alert.model_version}</span><h3>{alert.top_feature ? alert.top_feature.replaceAll("_", " ") : "Anomalous model prediction"}</h3></div><span className={`severity-pill severity-${alert.severity}`}>{alert.severity.toUpperCase()}</span></div>
+                <div className="alert-metrics"><span>Score <strong>{alert.anomaly_score.toFixed(4)}</strong></span><span>Threshold <strong>{alert.threshold.toFixed(4)}</strong></span><span>Top contribution <strong>{alert.top_feature_contribution === null ? "—" : alert.top_feature_contribution.toFixed(4)}</strong></span></div>
+                <div className="alert-card-foot"><span>{new Date(alert.predicted_at).toLocaleString()}</span><span>Run {alert.run_id}</span></div>
+              </article>)}</div>
+            )}
+            <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Acknowledgement and work-order actions are not available yet.</p>
+          </section>
+        ) : (
+        <>
         {error && <div className="alert error" role="alert"><strong>Connection issue</strong> {error}. Check that the Go API and PostgreSQL are running.</div>}
         {loading ? <div className="state-panel">Loading factory data…</div> : error && machines.length === 0 ? (
           <div className="state-panel"><h2>Factory data unavailable</h2><p>The dashboard could not reach the LapseSense API.</p><button className="primary-button" onClick={() => { setLoading(true); void refresh(); }}>Retry connection</button></div>
@@ -172,6 +222,8 @@ export default function App() {
             </section>
             <footer className="footer-note">LapseSense is a software-only digital twin. Values and fault labels shown here originate from simulated telemetry, not physical equipment.</footer>
           </>
+        )}
+        </>
         )}
       </main>
     </div>

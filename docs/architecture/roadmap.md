@@ -65,7 +65,8 @@ Goal: build a coherent monitoring experience.
 - [x] Add per-machine Server-Sent Events for newly persisted telemetry, with keep-alives and disconnect cleanup.
 - [x] Add 1-hour, 6-hour, 24-hour, and 7-day history range controls and a simulator fault timeline.
 - [ ] Add richer multi-sensor charts.
-- [ ] Add dashboard alerts inbox and maintenance work orders.
+- [x] Add a read-only dashboard alert inbox with machine/severity filters and model score context.
+- [ ] Add alert acknowledgement, assignment, resolution, and maintenance work orders.
 - [ ] Add server-side filters and pagination.
 Exit: user can monitor a running factory, inspect history, and track an alert.
 

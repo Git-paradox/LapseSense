@@ -23,6 +23,22 @@ export type Telemetry = {
   fault: string | null;
 };
 
+export type Alert = {
+  prediction_id: string;
+  machine_id: string;
+  run_id: string;
+  predicted_at: string;
+  model_name: string;
+  model_version: string;
+  anomaly_score: number;
+  threshold: number;
+  severity: "low" | "medium" | "high";
+  top_feature: string | null;
+  top_feature_contribution: number | null;
+  feature_contributions: Record<string, number>;
+  model_metadata: Record<string, unknown>;
+};
+
 type ListResponse<T> = { data: T[] };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
@@ -51,6 +67,12 @@ export async function getTelemetry(
     `/api/v1/machines/${encodeURIComponent(machineId)}/telemetry?${params}`,
     signal,
   )).data;
+}
+
+export async function getAlerts(machineId = "", limit = 100, signal?: AbortSignal): Promise<Alert[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (machineId) params.set("machine_id", machineId);
+  return (await request<ListResponse<Alert>>(`/api/v1/alerts?${params}`, signal)).data;
 }
 
 export { API_BASE };
