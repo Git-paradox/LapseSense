@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "event_id": "018f3e2a-7b4c-7d91-8e6f-1234567890ab",
+  "run_id": "018f3e2a-7b4c-7d91-8e6f-1234567890cd",
+  "machine_id": "MACHINE-001",
+  "timestamp": "2026-12-28T05:30:00Z",
+  "sequence": 1,
+  "operating_state": "RUNNING",
+  "sensors": {
+    "temperature_c": 64.2,
+    "vibration_mm_s": 2.8,
+    "rpm": 1450.0,
+    "load_percent": 72.5
+  },
+  "fault": null
+}

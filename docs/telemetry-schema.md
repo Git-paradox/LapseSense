@@ -1,35 +1,43 @@
-# LapseSense Telemetry Schema — Version 1
+# LapseSense Telemetry Contract — Version 1
 
-Each simulator output line is one JSON telemetry event.
+Each simulator output line and MQTT message payload is one JSON telemetry event. The canonical cross-language fixture is [valid-event.json](../contracts/telemetry/v1/valid-event.json).
 
-## Example
+## Canonical event
 
-```json
-{
-  "machine_id": "MACHINE-001",
-  "timestamp": "2026-12-28T05:30:00+00:00",
-  "sequence": 1,
-  "operating_state": "RUNNING",
-  "sensors": {
-    "temperature_c": 64.2,
-    "vibration_mm_s": 2.8,
-    "rpm": 1450.0,
-    "load_percent": 72.5
-  },
-  "fault": null
-}
-```
-
-## Fields
+The fixture defines the exact field names and representative values shared by the Python producer and Go consumer. The top-level fields are:
 
 | Field | Type | Meaning |
 |---|---|---|
+| schema_version | integer | Contract version; currently `1` |
+| event_id | UUID string | Unique identity for this generated event; unchanged when the same event is retried |
+| run_id | UUID string | Identity of one simulator process/run |
 | machine_id | string | Stable identifier of the virtual machine |
-| timestamp | ISO 8601 string | Time at which the reading was generated |
-| sequence | integer | Per-machine incrementing event counter |
-| operating_state | string | Current operating state; initially RUNNING |
-| sensors | object | Numeric sensor measurements |
+| timestamp | RFC 3339 timestamp | Event-generation time in UTC |
+| sequence | positive integer | Incrementing counter within a machine and run |
+| operating_state | string | `RUNNING`, `IDLE`, or `STOPPED` |
+| sensors | object | Numeric simulated sensor measurements |
 | fault | string or null | Simulator-injected fault label (ground truth) |
+
+## Identity and delivery semantics
+
+- A simulator process creates one `run_id` at startup.
+- Each generated event receives a new `event_id` and the next sequence number.
+- A retry republishes the original serialized event. It must not generate a new `event_id` or sequence number.
+- Sequence ordering is scoped to the pair `(machine_id, run_id)`. A new run starts its sequence at 1 without being mistaken for a duplicate of a previous run.
+- MQTT QoS 1 provides at-least-once delivery. Duplicate delivery is expected to be possible.
+- The Phase 1 in-memory consumer can identify duplicate event IDs during the current process lifetime. It does not provide durable idempotency across restarts. Phase 2 will enforce durable idempotency using PostgreSQL and a unique `event_id` constraint.
+
+## MQTT topic
+
+The versioned machine-specific topic is:
+
+`lapsesense/v1/machines/{machine_id}/telemetry`
+
+The Go consumer subscribes to:
+
+`lapsesense/v1/machines/+/telemetry`
+
+The topic's machine identifier must match the payload's `machine_id`.
 
 ## Sensor fields
 
@@ -38,26 +46,16 @@ Each simulator output line is one JSON telemetry event.
 - `rpm`: simulated rotational speed in revolutions per minute.
 - `load_percent`: simulated operating load as a percentage.
 
-## Fault labels
+The accepted ranges are validation guardrails for this simulator contract, not claims about every real industrial machine.
+
+## Fault labels: ground truth, not prediction
 
 - `null`: no fault injected.
 - `BEARING_WEAR`: progressive vibration degradation is injected.
 - `OVERHEATING`: a higher temperature equilibrium is injected.
 
-## Ground truth versus prediction
+The `fault` field is simulator ground truth. It is not an anomaly-detector output. Future analytics predictions must be represented separately with model/version metadata and a score or confidence value.
 
-The `fault` field is ground truth produced by the simulator. It describes the scenario that was deliberately injected. It is not an anomaly detector output.
+## Compatibility and validation
 
-A future analytics component must publish its own prediction separately, including model/version metadata and a confidence or score where appropriate. Keeping these concepts separate allows us to evaluate precision, recall, false positives, and detection delay.
-
-## MQTT transport
-
-When MQTT transport is enabled, the JSON event is published as the message payload. The default topic is:
-
-`lapsesense/machines/telemetry`
-
-The default Quality of Service is QoS 1 (at-least-once delivery). Consumers should therefore be prepared to handle a repeated event. The per-machine `sequence` field can help detect duplicates and gaps.
-
-## Versioning
-
-This is the initial schema. Before introducing breaking changes, we'll define a versioning strategy and update the simulator, backend, analytics service, and documentation together.
+Consumers must reject unsupported schema versions, missing required fields, malformed identifiers, invalid timestamps, unknown JSON fields, oversized payloads, and out-of-range sensor values. Producers and consumers must be updated together for contract changes. Breaking changes require a new schema version and topic namespace.
