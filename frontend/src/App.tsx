@@ -192,7 +192,7 @@ export default function App() {
         prediction_id: alert.prediction_id,
         title: `Review ${feature} on ${alert.machine_id}`,
         description: `Created from model alert ${alert.prediction_id}. Model ${alert.model_name} v${alert.model_version} reported score ${alert.anomaly_score.toFixed(4)} against threshold ${alert.threshold.toFixed(4)}. Review the recorded telemetry and determine the appropriate maintenance action.`,
-        priority: alert.severity,
+        priority: alert.severity === "medium" ? "normal" : alert.severity,
       });
       setWorkOrders((current) => current.some((item) => item.work_order_id === created.work_order_id) ? current : [created, ...current]);
     } catch (cause) {
