@@ -176,6 +176,7 @@ def main() -> int:
     rendered = json.dumps(report, indent=2)
     print(rendered)
     if args.output:
+        os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
         with open(args.output, "w", encoding="utf-8") as output:
             output.write(rendered + "\n")
     if result and result.returncode:
