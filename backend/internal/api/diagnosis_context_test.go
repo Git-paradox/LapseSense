@@ -81,7 +81,7 @@ func TestGetDiagnosisContextSeparatesFactsFromInterpretation(t *testing.T) {
 func TestGetDiagnosisContextRejectsInvalidAndMissingAlerts(t *testing.T) {
 	handler := NewHandler(&evidenceFakeStore{})
 	for path, want := range map[string]int{
-		"/api/v1/alerts/not-a-uuid/diagnosis-context":                            http.StatusBadRequest,
+		"/api/v1/alerts/not-a-uuid/diagnosis-context":                           http.StatusBadRequest,
 		"/api/v1/alerts/018f3e2a-7b4c-7d91-8e6f-1234567890ab/diagnosis-context": http.StatusNotFound,
 	} {
 		response := httptest.NewRecorder()
