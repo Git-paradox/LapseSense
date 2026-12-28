@@ -18,7 +18,7 @@ The project is being developed incrementally as an educational engineering proje
 
 ### Planned milestones
 
-1. MQTT publishing and Mosquitto infrastructure.
+1. ~~MQTT publishing and Mosquitto infrastructure.~~ (implemented; local verification pending)
 2. Go ingestion service and telemetry validation.
 3. PostgreSQL persistence and schema migrations.
 4. Python signal processing and feature extraction.
@@ -73,7 +73,9 @@ The Python package is named `lapsesense_sim`, matching the LapseSense project. T
 ## Requirements
 
 - Python 3.10+
-- No third-party Python dependencies for the current simulator milestone
+- Python 3.10+
+- Docker Desktop with Docker Compose
+- MQTT extra: Paho MQTT 2.x (installed by the optional dependency group)
 
 ## Run the simulator
 
@@ -112,6 +114,71 @@ Options:
 - `--count`: number of readings; zero runs continuously
 - `--interval`: seconds between readings (default: 1.0)
 - `--seed`: optional random seed
+
+
+## MQTT streaming (Milestone 2)
+
+The simulator can publish the same telemetry events to a local Mosquitto broker. Standard output remains the default transport.
+
+### 1. Install MQTT support
+
+From the repository root in PowerShell:
+
+```powershell
+python -m pip install -e ".[mqtt]"
+```
+
+If pip reports that the project root is not installable, install from the simulator directory instead:
+
+```powershell
+python -m pip install -e ".\\simulator[mqtt]"
+```
+
+### 2. Start Mosquitto
+
+From the repository root:
+
+```powershell
+docker compose up -d
+docker compose ps
+```
+
+The broker listens on port 1883, bound to localhost only. Anonymous access is enabled for local development; do not expose this configuration to an untrusted network.
+
+### 3. Subscribe to telemetry
+
+Open a second PowerShell window:
+
+```powershell
+docker exec -it lapsesense-mosquitto mosquitto_sub -h 127.0.0.1 -p 1883 -t "lapsesense/#" -v
+```
+
+### 4. Publish from the simulator
+
+In the first PowerShell window:
+
+```powershell
+python -m lapsesense_sim --transport mqtt --fault bearing_wear --count 30
+```
+
+You should see telemetry JSON arrive in the subscriber window.
+
+### MQTT defaults
+
+- Broker: `127.0.0.1:1883`
+- Topic: `lapsesense/machines/telemetry`
+- QoS: `1`
+- Client ID: `lapsesense-simulator`
+
+Override them with `--broker-host`, `--broker-port`, `--topic`, `--client-id`, and `--qos`.
+
+### Stop the broker
+
+```powershell
+docker compose down
+```
+
+Persistent broker data is stored in a Docker volume and is not removed by this command. Use `docker compose down -v` only if you intentionally want to delete that local broker data.
 
 ## Run tests
 
