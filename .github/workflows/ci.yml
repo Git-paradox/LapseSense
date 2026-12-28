@@ -125,3 +125,7 @@ jobs:
         run: docker compose config --quiet
       - name: Build containerized Go backend
         run: docker compose build backend
+      - name: Validate Prometheus configuration and Grafana dashboard JSON
+        run: |
+          docker compose run --rm --no-deps prometheus promtool check config /etc/prometheus/prometheus.yml
+          python -m json.tool infrastructure/grafana/dashboards/lapsesense-overview.json > /dev/null
