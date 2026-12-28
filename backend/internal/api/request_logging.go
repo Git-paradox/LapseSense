@@ -38,16 +38,3 @@ func WithRequestLogging(logger *slog.Logger, next http.Handler) http.Handler {
 		logger.Info("http_request_complete", attrs...)
 	})
 }
-*/
-
-/*
-		logger.Info("http_request_complete",
-			"request_id", RequestID(r),
-			"method", r.Method,
-			"route", route,
-			"status", status,
-			"duration_ms", time.Since(started).Milliseconds(),
-			"bytes_written", recorder.bytes,
-		)
-	})
-}
