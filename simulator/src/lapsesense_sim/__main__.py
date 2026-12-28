@@ -6,6 +6,7 @@ import sys
 import time
 
 from .machine import VirtualMachine
+from .publisher import telemetry_topic
 
 
 def build_parser():
@@ -34,8 +35,8 @@ def build_parser():
     parser.add_argument("--broker-port", type=int, default=1883)
     parser.add_argument(
         "--topic",
-        default="lapsesense/machines/telemetry",
-        help="MQTT topic used when --transport mqtt",
+        default=None,
+        help="Override the machine-specific MQTT topic",
     )
     parser.add_argument("--client-id", default="lapsesense-simulator")
     parser.add_argument("--qos", type=int, choices=[0, 1, 2], default=1)
@@ -53,6 +54,11 @@ def main():
     if not 1 <= args.broker_port <= 65535:
         parser.error("--broker-port must be between 1 and 65535")
 
+    try:
+        topic = args.topic or telemetry_topic(args.machine_id)
+    except ValueError as exc:
+        parser.error(str(exc))
+
     machine = VirtualMachine(
         machine_id=args.machine_id,
         fault=args.fault,
@@ -67,7 +73,7 @@ def main():
             publisher = MQTTTelemetryPublisher(
                 host=args.broker_host,
                 port=args.broker_port,
-                topic=args.topic,
+                topic=topic,
                 client_id=args.client_id,
                 qos=args.qos,
             )
@@ -86,7 +92,8 @@ def main():
                 publisher.publish(reading)
                 print(
                     f"Published {reading['machine_id']} "
-                    f"sequence={reading['sequence']} to {args.topic}",
+                    f"sequence={reading['sequence']} event_id={reading['event_id']} "
+                    f"to {topic}",
                     flush=True,
                 )
 
