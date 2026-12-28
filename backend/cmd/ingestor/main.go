@@ -1,12 +1,15 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	mqttconsumer "github.com/Git-paradox/LapseSense/backend/internal/mqtt"
+	"github.com/Git-paradox/LapseSense/backend/internal/storage"
 )
 
 func envOrDefault(key, fallback string) string {
@@ -17,11 +20,24 @@ func envOrDefault(key, fallback string) string {
 }
 
 func main() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	databaseURL := envOrDefault(
+		"DATABASE_URL",
+		"postgres://lapsesense:lapsesense_dev_only@127.0.0.1:5432/lapsesense?sslmode=disable",
+	)
+	store, err := storage.New(ctx, databaseURL)
+	if err != nil {
+		log.Fatalf("connect to PostgreSQL: %v", err)
+	}
+	defer store.Close()
+
 	brokerURL := envOrDefault("MQTT_BROKER_URL", "tcp://127.0.0.1:1883")
 	topic := envOrDefault("MQTT_TOPIC", mqttconsumer.DefaultTopic)
 	clientID := envOrDefault("MQTT_CLIENT_ID", "lapsesense-go-ingestor")
 
-	consumer, err := mqttconsumer.NewConsumer(brokerURL, clientID, topic)
+	consumer, err := mqttconsumer.NewConsumer(brokerURL, clientID, topic, store)
 	if err != nil {
 		log.Fatalf("configure MQTT consumer: %v", err)
 	}
