@@ -5,11 +5,11 @@ import "sync"
 type SequenceStatus string
 
 const (
-	SequenceFirst       SequenceStatus = "first"
-	SequenceNext        SequenceStatus = "next"
-	SequenceGap         SequenceStatus = "gap"
-	SequenceDuplicate   SequenceStatus = "duplicate"
-	SequenceOutOfOrder  SequenceStatus = "out_of_order"
+	SequenceFirst      SequenceStatus = "first"
+	SequenceNext       SequenceStatus = "next"
+	SequenceGap        SequenceStatus = "gap"
+	SequenceDuplicate  SequenceStatus = "duplicate"
+	SequenceOutOfOrder SequenceStatus = "out_of_order"
 )
 
 type SequenceTracker struct {

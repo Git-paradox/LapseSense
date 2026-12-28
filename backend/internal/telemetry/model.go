@@ -9,10 +9,10 @@ import (
 )
 
 type SensorReadings struct {
-	TemperatureC  float64 `json:"temperature_c"`
+	TemperatureC float64 `json:"temperature_c"`
 	VibrationMMS float64 `json:"vibration_mm_s"`
-	RPM           float64 `json:"rpm"`
-	LoadPercent   float64 `json:"load_percent"`
+	RPM          float64 `json:"rpm"`
+	LoadPercent  float64 `json:"load_percent"`
 }
 
 type Event struct {
