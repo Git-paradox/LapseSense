@@ -28,6 +28,24 @@ type fakeStore struct {
 	updateID       string
 	updateStatus   string
 	updateAssignee string
+	workOrders []storage.WorkOrder
+	createdWorkOrder storage.WorkOrder
+	workOrderCreated bool
+	workOrderAlertExists bool
+	workOrderStatus string
+}
+
+func (fake *fakeStore) CreateWorkOrder(_ context.Context, item storage.WorkOrder) (storage.WorkOrder, bool, bool, error) {
+    fake.createdWorkOrder = item
+    return fake.createdWorkOrder, fake.workOrderCreated, fake.workOrderAlertExists, nil
+}
+func (fake *fakeStore) ListWorkOrders(_ context.Context, machineID, status string, limit int) ([]storage.WorkOrder, error) {
+    fake.gotID, fake.workOrderStatus, fake.gotLimit = machineID, status, limit
+    return fake.workOrders, nil
+}
+func (fake *fakeStore) UpdateWorkOrder(_ context.Context, id, status, assignedTo string) (storage.WorkOrder, bool, error) {
+    fake.updateID, fake.workOrderStatus, fake.updateAssignee = id, status, assignedTo
+    return storage.WorkOrder{WorkOrderID:id,Status:status}, fake.updateFound, nil
 }
 
 func (fake *fakeStore) Ping(context.Context) error { return fake.pingErr }
@@ -266,4 +284,38 @@ func TestUpdateAlertReturnsNotFound(t *testing.T) {
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", response.Code)
 	}
+}
+
+
+func TestCreateWorkOrderFromAlert(t *testing.T) {
+    database := &fakeStore{workOrderCreated:true,workOrderAlertExists:true}
+    handler := NewHandler(database)
+    body := `{"prediction_id":"018f3e2a-7b4c-7d91-8e6f-1234567890ab","title":"Inspect bearing assembly","description":"Check vibration trend and inspect bearing.","priority":"high","assigned_to":"maintenance-team"}`
+    response:=httptest.NewRecorder()
+    handler.ServeHTTP(response,httptest.NewRequest(http.MethodPost,"/api/v1/work-orders",strings.NewReader(body)))
+    if response.Code!=http.StatusCreated { t.Fatalf("status=%d want 201 body=%s",response.Code,response.Body.String()) }
+    if database.createdWorkOrder.Title!="Inspect bearing assembly" || database.createdWorkOrder.Priority!="high" || database.createdWorkOrder.AssignedTo==nil {
+        t.Fatalf("created work order = %+v",database.createdWorkOrder)
+    }
+}
+func TestCreateWorkOrderRejectsInvalidInputAndMissingAlert(t *testing.T) {
+    handler:=NewHandler(&fakeStore{})
+    for _,body:=range []string{`{"prediction_id":"bad","title":"x"}`,`{"prediction_id":"018f3e2a-7b4c-7d91-8e6f-1234567890ab","title":"x","unknown":true}`,`{"prediction_id":"018f3e2a-7b4c-7d91-8e6f-1234567890ab","title":"Inspect","priority":"urgent"}`} {
+        response:=httptest.NewRecorder()
+        handler.ServeHTTP(response,httptest.NewRequest(http.MethodPost,"/api/v1/work-orders",strings.NewReader(body)))
+        if response.Code!=http.StatusBadRequest { t.Fatalf("body=%s status=%d want 400",body,response.Code) }
+    }
+    response:=httptest.NewRecorder()
+    handler.ServeHTTP(response,httptest.NewRequest(http.MethodPost,"/api/v1/work-orders",strings.NewReader(`{"prediction_id":"018f3e2a-7b4c-7d91-8e6f-1234567890ab","title":"Inspect bearing"}`)))
+    if response.Code!=http.StatusNotFound { t.Fatalf("missing alert status=%d want 404",response.Code) }
+}
+func TestListAndUpdateWorkOrders(t *testing.T) {
+    database:=&fakeStore{workOrders:[]storage.WorkOrder{{WorkOrderID:"018f3e2a-7b4c-7d91-8e6f-1234567890ab",Status:"open"}},updateFound:true}
+    handler:=NewHandler(database)
+    response:=httptest.NewRecorder()
+    handler.ServeHTTP(response,httptest.NewRequest(http.MethodGet,"/api/v1/work-orders?machine_id=MOTOR-001&status=open&limit=20",nil))
+    if response.Code!=http.StatusOK || database.gotID!="MOTOR-001" || database.workOrderStatus!="open" || database.gotLimit!=20 { t.Fatalf("list status=%d filters=%+v",response.Code,database) }
+    response=httptest.NewRecorder()
+    handler.ServeHTTP(response,httptest.NewRequest(http.MethodPatch,"/api/v1/work-orders/018f3e2a-7b4c-7d91-8e6f-1234567890ab",strings.NewReader(`{"status":"completed","assigned_to":"tech-1"}`)))
+    if response.Code!=http.StatusOK || database.workOrderStatus!="completed" || database.updateAssignee!="tech-1" { t.Fatalf("update status=%d body=%s",response.Code,response.Body.String()) }
 }
