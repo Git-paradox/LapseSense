@@ -2,9 +2,7 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"math"
 	"net/http"
 	"regexp"
@@ -17,17 +15,8 @@ import (
 var predictionUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`)
 
 func (handler *Handler) createPrediction(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
 	var prediction storage.Prediction
-	if err := decoder.Decode(&prediction); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_prediction_json")
-		return
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "prediction_body_must_contain_one_json_object")
+	if !decodeJSONBody(w, r, 64*1024, &prediction, "invalid_prediction_json", "prediction_body_must_contain_one_json_object") {
 		return
 	}
 	if err := validatePrediction(prediction); err != nil {
