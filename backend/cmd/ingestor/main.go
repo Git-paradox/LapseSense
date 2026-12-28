@@ -10,13 +10,12 @@ import (
 	"os/signal"
 	"strconv"
 	"syscall"
-
 	"time"
 
 	api "github.com/Git-paradox/LapseSense/backend/internal/api"
-	"github.com/Git-paradox/LapseSense/backend/internal/tracing"
 	mqttconsumer "github.com/Git-paradox/LapseSense/backend/internal/mqtt"
 	"github.com/Git-paradox/LapseSense/backend/internal/storage"
+	"github.com/Git-paradox/LapseSense/backend/internal/tracing"
 )
 
 func envOrDefault(key, fallback string) string {
@@ -86,7 +85,7 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler: api.WithTracing(api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream)))))))),
+		Handler:           api.WithTracing(api.WithRequestID(api.WithRequestLogging(slog.Default(), api.WithRequestMetrics(api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream)))))))),
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
