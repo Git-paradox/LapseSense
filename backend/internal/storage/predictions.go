@@ -77,7 +77,7 @@ func (store *Store) SavePrediction(ctx context.Context, prediction Prediction) (
 
 func (store *Store) ListAlerts(ctx context.Context, machineID, status, severity string, limit, offset int) ([]AlertSummary, int, error) {
 	var total int
-	if err := store.pool.QueryRow(ctx, `SELECT COUNT(*) FROM anomaly_predictions WHERE is_anomaly = TRUE AND ($1 = '' OR machine_id = $1) AND ($2 = '' OR status = $2) AND ($3 = '' OR severity = $3)`, machineID, status, severity).Scan(&total); err != nil {
+	if err := store.pool.QueryRow(ctx, `SELECT COUNT(*) FROM anomaly_predictions WHERE is_anomaly = TRUE AND ($1 = '' OR machine_id = $1) AND ($2 = '' OR ($2 = 'active' AND status <> 'resolved') OR status = $2) AND ($3 = '' OR severity = $3)`, machineID, status, severity).Scan(&total); err != nil {
 		return nil, 0, fmt.Errorf("count anomaly alerts: %w", err)
 	}
 	rows, err := store.pool.Query(ctx, `
