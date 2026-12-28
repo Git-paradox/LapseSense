@@ -10,6 +10,8 @@ import (
 	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
 
+const DefaultTopic = "lapsesense/v1/machines/+/telemetry"
+
 type Consumer struct {
 	client  paho.Client
 	tracker *telemetry.SequenceTracker
@@ -26,10 +28,7 @@ func NewConsumer(brokerURL, clientID, topic string) (*Consumer, error) {
 		return nil, fmt.Errorf("MQTT topic must not be empty")
 	}
 
-	consumer := &Consumer{
-		tracker: telemetry.NewSequenceTracker(),
-	}
-
+	consumer := &Consumer{tracker: telemetry.NewSequenceTracker()}
 	options := paho.NewClientOptions().
 		AddBroker(brokerURL).
 		SetClientID(clientID).
@@ -38,7 +37,9 @@ func NewConsumer(brokerURL, clientID, topic string) (*Consumer, error) {
 		SetConnectRetryInterval(2 * time.Second).
 		SetOnConnectHandler(func(client paho.Client) {
 			log.Printf("connected to MQTT broker %s", brokerURL)
-			if token := client.Subscribe(topic, 1, consumer.handleMessage); token.Wait() && token.Error() != nil {
+			token := client.Subscribe(topic, 1, consumer.handleMessage)
+			token.Wait()
+			if token.Error() != nil {
 				log.Printf("MQTT subscription failed for %q: %v", topic, token.Error())
 				return
 			}
@@ -70,26 +71,27 @@ func (consumer *Consumer) handleMessage(_ paho.Client, message paho.Message) {
 		log.Printf("rejected invalid telemetry topic=%q error=%v", message.Topic(), err)
 		return
 	}
+	if err := telemetry.ValidateTopic(message.Topic(), event); err != nil {
+		log.Printf("rejected telemetry with topic mismatch topic=%q error=%v", message.Topic(), err)
+		return
+	}
 
-	status := consumer.tracker.Observe(event.MachineID, event.Sequence)
-	if status == telemetry.SequenceGap {
-		log.Printf(
-			"sequence gap machine=%s received=%d",
-			event.MachineID,
-			event.Sequence,
-		)
-	} else if status == telemetry.SequenceDuplicate || status == telemetry.SequenceOutOfOrder {
-		log.Printf(
-			"sequence anomaly machine=%s received=%d status=%s",
-			event.MachineID,
-			event.Sequence,
-			status,
-		)
+	status := consumer.tracker.Observe(event)
+	if status == telemetry.SequenceDuplicate {
+		log.Printf("duplicate telemetry ignored machine=%s run=%s event_id=%s",
+			event.MachineID, event.RunID, event.EventID)
+		return
+	}
+	if status == telemetry.SequenceGap || status == telemetry.SequenceOutOfOrder {
+		log.Printf("sequence anomaly machine=%s run=%s sequence=%d status=%s",
+			event.MachineID, event.RunID, event.Sequence, status)
 	}
 
 	log.Printf(
-		"telemetry accepted machine=%s sequence=%d state=%s temperature_c=%.2f vibration_mm_s=%.3f rpm=%.2f load_percent=%.2f fault=%v",
+		"telemetry accepted event_id=%s machine=%s run=%s sequence=%d state=%s temperature_c=%.2f vibration_mm_s=%.3f rpm=%.2f load_percent=%.2f fault=%v",
+		event.EventID,
 		event.MachineID,
+		event.RunID,
 		event.Sequence,
 		event.OperatingState,
 		event.Sensors.TemperatureC,
