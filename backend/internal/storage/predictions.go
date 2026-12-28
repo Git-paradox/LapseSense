@@ -75,7 +75,11 @@ func (store *Store) SavePrediction(ctx context.Context, prediction Prediction) (
 	return tag.RowsAffected() == 1, nil
 }
 
-func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int) ([]AlertSummary, error) {
+func (store *Store) ListAlerts(ctx context.Context, machineID, status, severity string, limit, offset int) ([]AlertSummary, int, error) {
+	var total int
+	if err := store.pool.QueryRow(ctx, `SELECT COUNT(*) FROM anomaly_predictions WHERE is_anomaly = TRUE AND ($1 = '' OR machine_id = $1) AND ($2 = '' OR status = $2) AND ($3 = '' OR severity = $3)`, machineID, status, severity).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("count anomaly alerts: %w", err)
+	}
 	rows, err := store.pool.Query(ctx, `
 		SELECT prediction_id, machine_id, run_id, predicted_at, model_name,
 		       model_version, anomaly_score, threshold, severity, top_feature,
@@ -83,11 +87,12 @@ func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int)
 		       status, assigned_to, updated_at
 		FROM anomaly_predictions
 		WHERE is_anomaly = TRUE AND ($1 = '' OR machine_id = $1)
+		  AND ($2 = '' OR status = $2) AND ($3 = '' OR severity = $3)
 		ORDER BY predicted_at DESC, prediction_id DESC
-		LIMIT $2
-	`, machineID, limit)
+		LIMIT $4 OFFSET $5
+	`, machineID, status, severity, limit, offset)
 	if err != nil {
-		return nil, fmt.Errorf("query anomaly alerts: %w", err)
+		return nil, 0, fmt.Errorf("query anomaly alerts: %w", err)
 	}
 	defer rows.Close()
 
@@ -101,20 +106,20 @@ func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int)
 			&alert.Severity, &alert.TopFeature, &alert.TopFeatureContribution,
 			&features, &metadata, &alert.Status, &alert.AssignedTo, &alert.UpdatedAt,
 		); err != nil {
-			return nil, fmt.Errorf("scan anomaly alert: %w", err)
+			return nil, 0, fmt.Errorf("scan anomaly alert: %w", err)
 		}
 		if err := json.Unmarshal(features, &alert.FeatureContributions); err != nil {
-			return nil, fmt.Errorf("decode feature contributions: %w", err)
+			return nil, 0, fmt.Errorf("decode feature contributions: %w", err)
 		}
 		if err := json.Unmarshal(metadata, &alert.ModelMetadata); err != nil {
-			return nil, fmt.Errorf("decode model metadata: %w", err)
+			return nil, 0, fmt.Errorf("decode model metadata: %w", err)
 		}
 		alerts = append(alerts, alert)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate anomaly alerts: %w", err)
+		return nil, 0, fmt.Errorf("iterate anomaly alerts: %w", err)
 	}
-	return alerts, nil
+	return alerts, total, nil
 }
 
 func (store *Store) UpdateAlert(ctx context.Context, predictionID, status, assignedTo string) (AlertSummary, bool, error) {
