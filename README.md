@@ -115,28 +115,29 @@ Get-Content -Raw .\backend\migrations\000004_maintenance_work_orders.sql | docke
 
 The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply migrations on every start; apply them once, in order, when creating a fresh database.
 
-### 3. Start the Go ingestion and API service
+### 3. Start the backend and observability stack
 
-Open a second terminal at the repository root:
+Open a second terminal at the repository root. Generate independent local API credentials and a Grafana password, then start the containerized backend and monitoring services:
 
 ```powershell
 $env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
 $env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
-cd backend
-go test ./...
-go run ./cmd/ingestor
+$env:GRAFANA_ADMIN_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))"
+docker compose up -d --build backend prometheus grafana
+docker compose ps
 ```
 
-Keep this terminal running. By default the service connects to the local PostgreSQL and Mosquitto instances and listens on `127.0.0.1:8080`.
+Wait for the backend to report healthy. The API listens at http://127.0.0.1:8080, Prometheus at http://127.0.0.1:9090, and Grafana at http://127.0.0.1:3000. Sign in to Grafana as `admin` with the generated `GRAFANA_ADMIN_PASSWORD`, then open the provisioned **LapseSense - Backend Overview** dashboard.
 
-In another terminal, check readiness:
+Prometheus scrapes the backend over the internal Compose network every 15 seconds. All published ports are bound to host loopback. The dashboard currently shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health; it does not report percentile latency, database/MQTT metrics, or distributed traces.
+
+Verify backend readiness:
 
 ```powershell
 curl.exe http://127.0.0.1:8080/healthz
 curl.exe http://127.0.0.1:8080/readyz
+curl.exe http://127.0.0.1:8080/metrics
 ```
-
-Both should return HTTP 200 when the process and database are ready.
 
 ### 4. Publish a simulated fleet over MQTT
 
