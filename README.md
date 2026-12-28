@@ -298,6 +298,11 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/machines` | Machine inventory and event counts |
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
+| `POST /api/v1/predictions` | Store model predictions |
+| `GET /api/v1/alerts` | List model-generated anomaly alerts |
+| `POST /api/v1/work-orders` | Create an alert-linked maintenance work order |
+| `GET /api/v1/work-orders` | List maintenance work orders |
+| `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
 
 The API is read-only and currently has no authentication or authorization. CORS is restricted to local dashboard origins. Do not expose it to an untrusted network.
 
@@ -306,7 +311,7 @@ The API is read-only and currently has no authentication or authorization. CORS 
 - The `fault` field is simulator ground truth. It is not a detector prediction.
 - Anomaly explanations describe model behaviour and are not proof of physical causation.
 - The analytics models are trained and evaluated on synthetic simulator data only.
-- The prediction-to-persisted-alert-to-dashboard workflow is not yet implemented.
+- The analytics runner does not yet submit predictions automatically; alerts and work orders require predictions to be posted to the API.
 - SSE is best-effort and in-process; PostgreSQL is the durable source of truth.
 - No physical motor, sensor, controller or industrial deployment has been validated.
 
