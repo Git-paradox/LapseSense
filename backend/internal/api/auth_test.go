@@ -26,7 +26,7 @@ func TestAuthMiddlewareRolePermissions(t *testing.T) {
 
 	tests := []struct {
 		name, method, path, token string
-		want int
+		want                      int
 	}{
 		{"missing key", http.MethodGet, "/api/v1/machines", "", http.StatusUnauthorized},
 		{"malformed scheme", http.MethodGet, "/api/v1/machines", "Basic operator-secret", http.StatusUnauthorized},
