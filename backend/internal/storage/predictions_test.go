@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
 
 func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
