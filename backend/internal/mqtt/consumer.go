@@ -2,6 +2,7 @@ package mqtt
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"time"
@@ -18,10 +19,11 @@ type telemetryStore interface {
 }
 
 type Consumer struct {
-	client paho.Client
+	client    paho.Client
+	onPersist func(string, []byte)
 }
 
-func NewConsumer(brokerURL, clientID, topic string, store telemetryStore) (*Consumer, error) {
+func NewConsumer(brokerURL, clientID, topic string, store telemetryStore, callbacks ...func(string, []byte)) (*Consumer, error) {
 	if brokerURL == "" {
 		return nil, fmt.Errorf("MQTT broker URL must not be empty")
 	}
@@ -36,6 +38,9 @@ func NewConsumer(brokerURL, clientID, topic string, store telemetryStore) (*Cons
 	}
 
 	consumer := &Consumer{}
+	if len(callbacks) > 0 {
+		consumer.onPersist = callbacks[0]
+	}
 	options := paho.NewClientOptions().
 		AddBroker(brokerURL).
 		SetClientID(clientID).
@@ -101,6 +106,11 @@ func (consumer *Consumer) handleMessage(store telemetryStore) paho.MessageHandle
 		} else {
 			log.Printf("telemetry persisted event_id=%s machine=%s run=%s sequence=%d",
 				event.EventID, event.MachineID, event.RunID, event.Sequence)
+			if consumer.onPersist != nil {
+				if payload, marshalErr := json.Marshal(event); marshalErr == nil {
+					consumer.onPersist(event.MachineID, payload)
+				}
+			}
 		}
 		message.Ack()
 	}

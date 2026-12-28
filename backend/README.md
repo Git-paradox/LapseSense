@@ -62,6 +62,12 @@ Returns HTTP 200 when PostgreSQL responds to a ping, otherwise HTTP 503.
 
 Returns registered machines with creation time, last-seen time and persisted event count.
 
+### Live telemetry stream
+
+`GET /api/v1/machines/{machineID}/stream`
+
+Opens a Server-Sent Events connection for one machine. Each newly persisted MQTT event is sent as a JSON `data` frame. The stream sends a keep-alive comment every 20 seconds and closes when the client disconnects. Events are broadcast in-process only; reconnecting clients should reload history to fill any gap. A slow subscriber may miss frames if its bounded buffer fills, so SSE is a live update channel rather than a durable event log.
+
 ### Read telemetry history
 
 `GET /api/v1/machines/{machineID}/telemetry`
@@ -98,4 +104,4 @@ The storage integration test runs when `TEST_DATABASE_URL` is configured and the
 
 ## Current limitations
 
-All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. The API does not provide live streaming; that will be a separate milestone.
+All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. Live SSE delivery is in-process and best-effort; PostgreSQL remains the source of truth.

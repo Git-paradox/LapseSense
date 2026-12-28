@@ -62,7 +62,7 @@ Goal: build a coherent monitoring experience.
 - [x] Add historical temperature trend, recent telemetry table, and machine ID filtering.
 - [x] Add loading, connection error, retry, empty, and no-match states.
 - [x] Allow only local dashboard origins through the Go API CORS policy.
-- [ ] Add live telemetry via WebSockets or SSE.
+- [x] Add per-machine Server-Sent Events for newly persisted telemetry, with keep-alives and disconnect cleanup.
 - [x] Add 1-hour, 6-hour, 24-hour, and 7-day history range controls and a simulator fault timeline.
 - [ ] Add richer multi-sensor charts.
 - [ ] Add alerts inbox and maintenance work orders.

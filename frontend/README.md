@@ -43,8 +43,7 @@ API beyond the local development environment.
 - Recent telemetry table and simulator ground-truth fault labels.
 - Loading, connection error, retry, empty, and no-match states.
 - Machine registry refresh every 15 seconds.
+- Per-machine Server-Sent Events stream updates telemetry as it is persisted.
 
-Live telemetry streaming, server-side pagination, alert workflows, and
-maintenance work orders are not implemented yet. The chart is a history view,
-not a live stream. Fault labels shown are simulator ground truth, not model
+Server-side pagination, alert workflows, and maintenance work orders are not implemented yet. The historical chart refreshes when a range is selected; new persisted events are appended to the detail metrics, table, and fault timeline through SSE. Fault labels shown are simulator ground truth, not model
 predictions.
