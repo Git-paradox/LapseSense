@@ -157,6 +157,7 @@ class StatisticalBaseline:
                     "is_anomaly": anomaly_score >= self.threshold,
                     "top_feature": top_feature,
                     "top_feature_z_score": contributions[top_feature],
+                    "feature_contributions": contributions,
                     "model": self._metadata["model_name"],
                     "model_version": self._metadata["model_version"],
                     "model_metadata": self.metadata,
