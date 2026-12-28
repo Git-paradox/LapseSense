@@ -18,16 +18,20 @@ type store interface {
 
 type Handler struct {
 	store store
+	stream *StreamHub
 	now   func() time.Time
 }
 
-func NewHandler(database store) http.Handler {
-	handler := &Handler{store: database, now: time.Now}
+func NewHandler(database store, hubs ...*StreamHub) http.Handler {
+	stream := NewStreamHub()
+	if len(hubs) > 0 && hubs[0] != nil { stream = hubs[0] }
+	handler := &Handler{store: database, stream: stream, now: time.Now}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handler.health)
 	mux.HandleFunc("GET /readyz", handler.ready)
 	mux.HandleFunc("GET /api/v1/machines", handler.listMachines)
 	mux.HandleFunc("GET /api/v1/machines/{machineID}/telemetry", handler.listTelemetry)
+	mux.HandleFunc("GET /api/v1/machines/{machineID}/stream", handler.streamTelemetry)
 	return withDashboardCORS(mux)
 }
 
@@ -151,4 +155,33 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 
 func writeError(w http.ResponseWriter, status int, code string) {
 	writeJSON(w, status, map[string]string{"error": code})
+}
+
+func (handler *Handler) streamTelemetry(w http.ResponseWriter, r *http.Request) {
+	machineID := r.PathValue("machineID")
+	if machineID == "" { writeError(w, http.StatusBadRequest, "machine_id_required"); return }
+	flusher, ok := w.(http.Flusher)
+	if !ok { writeError(w, http.StatusInternalServerError, "streaming_unsupported"); return }
+	updates, unsubscribe := handler.stream.Subscribe(machineID)
+	defer unsubscribe()
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache, no-transform")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("X-Accel-Buffering", "no")
+	_, _ = w.Write([]byte(": connected\\n\\n"))
+	flusher.Flush()
+	heartbeat := time.NewTicker(20 * time.Second)
+	defer heartbeat.Stop()
+	for {
+		select {
+		case <-r.Context().Done(): return
+		case payload, open := <-updates:
+			if !open { return }
+			if _, err := w.Write(append(append([]byte("data: "), payload...), []byte("\\n\\n")...)); err != nil { return }
+			flusher.Flush()
+		case <-heartbeat.C:
+			if _, err := w.Write([]byte(": keep-alive\\n\\n")); err != nil { return }
+			flusher.Flush()
+		}
+	}
 }
