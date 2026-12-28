@@ -190,7 +190,7 @@ export default function App() {
     try {
       const created = await createWorkOrderRequest({
         prediction_id: alert.prediction_id,
-        title: `Review ${feature} on ${alert.machine_id}`,
+        title: `Review ${feature} on ${alert.machine_id}`.slice(0, 120),
         description: `Created from model alert ${alert.prediction_id}. Model ${alert.model_name} v${alert.model_version} reported score ${alert.anomaly_score.toFixed(4)} against threshold ${alert.threshold.toFixed(4)}. Review the recorded telemetry and determine the appropriate maintenance action.`,
         priority: alert.severity === "medium" ? "normal" : alert.severity,
       });
