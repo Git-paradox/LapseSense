@@ -149,7 +149,9 @@ func (handler *Handler) listWorkOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, offset, ok := parsePagination(w, r, 100, 200)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	orders, ok := handler.store.(workOrderStore)
