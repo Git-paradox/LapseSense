@@ -3,7 +3,8 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from lapsesense_sim.prediction_worker import (\n    _request_json,
+from lapsesense_sim.prediction_worker import (
+    _request_json,
     PredictionWorkerError,
     _prediction_id,
     _require_both_labels,
@@ -77,6 +78,18 @@ class PredictionPayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(PredictionWorkerError, "both normal and fault"):
             _require_both_labels([{"fault": ""}, {"fault": ""}], "test")
 
+    @patch("lapsesense_sim.prediction_worker.urlopen")
+    def test_request_json_sends_bearer_credential(self, urlopen):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"data": {}}'
+        urlopen.return_value = response
+
+        _request_json("http://127.0.0.1:8080", "/api/v1/predictions",
+                      payload={"prediction_id": "test"}, api_key="worker-secret")
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer worker-secret")
+
     @patch("lapsesense_sim.prediction_worker._request_json")
     def test_fetch_maps_nested_telemetry_and_exact_machine_filter(self, request):
         events = []
@@ -105,7 +118,9 @@ class PredictionPayloadTests(unittest.TestCase):
         self.assertEqual(rows[0]["window_end_sequence"], 8)
         self.assertEqual(rows[0]["fault"], "")
         self.assertEqual(request.call_count, 2)
-        self.assertIn("from", request.call_args_list[1].kwargs["params"])\n        self.assertEqual(request.call_args_list[0].kwargs["api_key"], "worker-secret")\n        self.assertEqual(request.call_args_list[1].kwargs["api_key"], "worker-secret")
+        self.assertIn("from", request.call_args_list[1].kwargs["params"])
+        self.assertEqual(request.call_args_list[0].kwargs["api_key"], "worker-secret")
+        self.assertEqual(request.call_args_list[1].kwargs["api_key"], "worker-secret")
 
     @patch("lapsesense_sim.prediction_worker._request_json")
     def test_machine_filter_does_not_accept_partial_match(self, request):
