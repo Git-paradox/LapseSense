@@ -47,7 +47,7 @@ Exit: multiple machines run reproducibly and export ground-truth datasets.
 Goal: build measurable, explainable analytics.
 - [x] Extract rolling statistics, RMS, variance, and trends from leakage-separated telemetry windows.
 - Extract frequency features where appropriate.
-- Establish statistical baselines before ML.
+- [x] Establish statistical baselines before ML.
 - Evaluate Isolation Forest and suitable alternatives.
 - Use leakage-safe splits for classification.
 - Report precision, recall, F1, false-alarm rate, and detection delay.
