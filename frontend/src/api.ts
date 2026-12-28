@@ -155,7 +155,7 @@ export async function createWorkOrder(input: {
 }): Promise<WorkOrder> {
   const response = await fetch(`${API_BASE}/api/v1/work-orders`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(input),
   });
   if (!response.ok) throw new Error(`Work order creation failed (${response.status})`);
@@ -166,7 +166,7 @@ export async function createWorkOrder(input: {
 export async function updateWorkOrder(workOrderId: string, status: WorkOrder["status"], assignedTo: string): Promise<WorkOrder> {
   const response = await fetch(`${API_BASE}/api/v1/work-orders/${encodeURIComponent(workOrderId)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ status, assigned_to: assignedTo }),
   });
   if (!response.ok) throw new Error(`Work order update failed (${response.status})`);
