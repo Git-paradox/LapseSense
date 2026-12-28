@@ -13,10 +13,10 @@ LapseSense is a software-only industrial monitoring and predictive-maintenance p
 - **Transport and ingestion:** MQTT QoS 1 via Mosquitto, Go consumer, payload validation and sequence checks.
 - **Persistence:** PostgreSQL storage with durable event deduplication and machine/run history.
 - **HTTP API:** liveness/readiness, machine inventory, bounded time-range telemetry queries, per-machine Server-Sent Events (SSE), prediction ingestion and a read-only alert feed.
-- **Analytics:** rolling statistical and frequency-domain features, statistical baseline, Isolation Forest, feature-level diagnostic explanations, model metadata and a leakage-safe held-out evaluation runner.
+- **Analytics:** rolling statistical and frequency-domain features, statistical baseline, Isolation Forest, feature-level diagnostic explanations, model metadata, leakage-safe held-out evaluation, and a worker that scores persisted telemetry and submits predictions to the Go API.
 - **Dashboard:** React + TypeScript factory overview, machine detail, independently scaled multi-sensor history charts, telemetry table, simulator fault timeline, live telemetry updates, anomaly alert inbox and linked maintenance work orders.
 
-The analytics evaluation workflow is reproducible, but its results describe the configured synthetic scenarios only. The backend accepts and persists model predictions, exposes anomalous predictions through an alert API, and supports a durable work-order workflow linked to each alert. The analytics runner is not yet wired to submit predictions automatically.
+The analytics evaluation workflow is reproducible, but its results describe the configured synthetic scenarios only. The prediction worker reads persisted telemetry from the Go API, trains on normal-labelled historical runs, selects thresholds on validation runs, and submits predictions for held-out runs. Prediction IDs are deterministic, so rerunning the worker is idempotent. The backend exposes anomalous predictions through an alert API and supports durable work orders linked to each alert. The worker requires at least three distinct persisted runs and both normal and fault windows in its validation and held-out splits; collect diverse simulated runs before invoking it.
 
 ## Architecture
 
@@ -35,9 +35,12 @@ Python virtual factory
         v
  persisted telemetry events
 
-Python analytics / evaluation  (currently a separate workflow)
+Python analytics / evaluation + prediction worker
         |
-        | future prediction-to-alert integration
+        | persisted telemetry read + prediction POST
+        v
+ Go prediction ingestion API
+        |
         v
 React + TypeScript operator dashboard
 ```
@@ -262,6 +265,16 @@ python .\scripts\run_model_evaluation.py --seed 42 --output .\reports\model-eval
 
 The JSON report includes model thresholds, validation metrics, held-out test metrics, detection delay, split details and limitations. These results describe the synthetic scenarios only; they are not evidence of real-world predictive-maintenance accuracy.
 
+## Run the prediction worker
+
+The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
+
+```powershell
+python .\\scripts\\run_prediction_worker.py --api-url http://127.0.0.1:8080 --lookback-hours 168 --model both
+```
+
+Use `--machine-id MOTOR-001` to restrict collection to a machine (the worker still requires enough distinct runs in the selected data), or `--model isolation_forest` / `--model statistical_baseline` to run one detector. Prediction IDs are deterministic per model version, machine, run, and window end sequence, so rerunning the same worker does not overwrite existing predictions. The worker publishes held-out windows only; simulator fault labels are used for training/validation targets and are never included in prediction request bodies.
+
 ## Run tests
 
 From the repository root:
@@ -311,7 +324,7 @@ The API is read-only and currently has no authentication or authorization. CORS 
 - The `fault` field is simulator ground truth. It is not a detector prediction.
 - Anomaly explanations describe model behaviour and are not proof of physical causation.
 - The analytics models are trained and evaluated on synthetic simulator data only.
-- The analytics runner does not yet submit predictions automatically; alerts and work orders require predictions to be posted to the API.
+- The prediction worker submits predictions from persisted telemetry; alerts and work orders are created from those stored model outputs.
 - SSE is best-effort and in-process; PostgreSQL is the durable source of truth.
 - No physical motor, sensor, controller or industrial deployment has been validated.
 
