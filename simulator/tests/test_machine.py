@@ -67,6 +67,33 @@ class VirtualMachineTests(unittest.TestCase):
 
         self.assertGreater(worn_values[-1], normal_values[-1])
 
+    def test_fault_can_start_after_a_normal_warmup(self):
+        machine = VirtualMachine(
+            "DELAYED", fault="overheating", fault_start_tick=4, seed=25
+        )
+        labels = [machine.update()["fault"] for _ in range(5)]
+        self.assertEqual(labels, [None, None, None, "OVERHEATING", "OVERHEATING"])
+
+    def test_fault_can_stop_after_a_bounded_window(self):
+        machine = VirtualMachine(
+            "BOUNDED",
+            fault="bearing_wear",
+            fault_start_tick=2,
+            fault_duration_ticks=3,
+            seed=25,
+        )
+        labels = [machine.update()["fault"] for _ in range(6)]
+        self.assertEqual(
+            labels,
+            [None, "BEARING_WEAR", "BEARING_WEAR", "BEARING_WEAR", None, None],
+        )
+
+    def test_invalid_fault_window_is_rejected(self):
+        with self.assertRaises(ValueError):
+            VirtualMachine("BAD", fault_start_tick=0)
+        with self.assertRaises(ValueError):
+            VirtualMachine("BAD", fault_duration_ticks=0)
+
     def test_overheating_raises_temperature(self):
         normal = VirtualMachine("NORMAL", seed=25)
         overheating = VirtualMachine("HOT", fault="overheating", seed=25)
