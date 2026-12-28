@@ -129,7 +129,7 @@ docker compose ps
 
 Wait for the backend to report healthy. The API listens at http://127.0.0.1:8080, Prometheus at http://127.0.0.1:9090, and Grafana at http://127.0.0.1:3000. Sign in to Grafana as `admin` with the generated `GRAFANA_ADMIN_PASSWORD`, then open the provisioned **LapseSense - Backend Overview** dashboard.
 
-Prometheus scrapes the backend over the internal Compose network every 15 seconds. All published ports are bound to host loopback. The dashboard currently shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health; it does not report percentile latency, database/MQTT metrics, or distributed traces.
+Prometheus scrapes the backend over the internal Compose network every 15 seconds. All published ports are bound to host loopback. The dashboard currently shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health. Jaeger provides distributed trace search at http://127.0.0.1:16686.
 
 Verify backend readiness:
 
