@@ -2,7 +2,7 @@
 
 import random
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 class VirtualMachine:
@@ -19,6 +19,8 @@ class VirtualMachine:
         run_id=None,
         fault_start_tick=1,
         fault_duration_ticks=None,
+        replay=False,
+        replay_interval=1.0,
     ):
         if not machine_id or not machine_id.strip():
             raise ValueError("machine_id must be a non-empty string")
@@ -26,8 +28,15 @@ class VirtualMachine:
             raise ValueError(
                 f"fault must be one of: {', '.join(sorted(self.VALID_FAULTS))}"
             )
+        if replay_interval <= 0:
+            raise ValueError("replay_interval must be positive")
 
         self.machine_id = machine_id
+        self.replay = replay
+        self.replay_interval = replay_interval
+        if replay and run_id is None:
+            identity = f"lapsesense:{machine_id}:seed:{seed if seed is not None else 0}"
+            run_id = str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
         self.run_id = run_id or str(uuid.uuid4())
         if fault_start_tick < 1:
             raise ValueError("fault_start_tick must be at least 1")
@@ -95,12 +104,27 @@ class VirtualMachine:
             self.fault_progress += 1
             self.vibration += 0.015 * self.fault_progress
 
+        if self.replay:
+            event_id = str(
+                uuid.uuid5(
+                    uuid.NAMESPACE_URL,
+                    f"lapsesense:{self.run_id}:{self.machine_id}:{self.sequence}",
+                )
+            )
+            timestamp = (
+                datetime(2000, 1, 1, tzinfo=timezone.utc)
+                + timedelta(seconds=(self.sequence - 1) * self.replay_interval)
+            ).isoformat()
+        else:
+            event_id = str(uuid.uuid4())
+            timestamp = datetime.now(timezone.utc).isoformat()
+
         return {
             "schema_version": 1,
-            "event_id": str(uuid.uuid4()),
+            "event_id": event_id,
             "run_id": self.run_id,
             "machine_id": self.machine_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": timestamp,
             "sequence": self.sequence,
             "operating_state": operating_state,
             "sensors": {
