@@ -14,11 +14,11 @@ type workOrderFakeStore struct {
 	fakeStore
 	created storage.WorkOrder
 	items   []storage.WorkOrder
-	found   bool
+	found       bool
 	alertExists bool
-	inserted bool
-	status string
-	assignee string
+	inserted    bool
+	status      string
+	assignee    string
 }
 
 func (fake *workOrderFakeStore) CreateWorkOrder(_ context.Context, item storage.WorkOrder) (storage.WorkOrder, bool, bool, error) {
