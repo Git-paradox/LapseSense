@@ -123,3 +123,106 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 		t.Fatalf("clean up test machine: %v", err)
 	}
 }
+
+func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not set; skipping PostgreSQL integration test")
+	}
+
+	ctx := context.Background()
+	store, err := New(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("connect to test PostgreSQL: %v", err)
+	}
+	defer store.Close()
+
+	machineID := "history-test-" + testUUID(t)
+	runID := testUUID(t)
+	base := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
+	for index, offset := range []time.Duration{-time.Minute, 0, time.Minute, 2 * time.Minute} {
+		event := telemetry.Event{
+			SchemaVersion:  1,
+			EventID:        testUUID(t),
+			RunID:          runID,
+			MachineID:      machineID,
+			Timestamp:      base.Add(offset),
+			Sequence:       uint64(index + 1),
+			OperatingState: "RUNNING",
+			Sensors: telemetry.SensorReadings{
+				TemperatureC: 60 + float64(index),
+				VibrationMMS: 2,
+				RPM:          1400,
+				LoadPercent:  65,
+			},
+		}
+		if _, err := store.Save(ctx, event); err != nil {
+			t.Fatalf("Save() event %d: %v", index, err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = store.pool.Exec(ctx, "DELETE FROM telemetry_events WHERE machine_id = $1", machineID)
+		_, _ = store.pool.Exec(ctx, "DELETE FROM simulation_runs WHERE machine_id = $1", machineID)
+		_, _ = store.pool.Exec(ctx, "DELETE FROM machines WHERE machine_id = $1", machineID)
+	})
+
+	// The lower bound is inclusive and upper bound is exclusive.
+	events, err := store.ListTelemetry(ctx, machineID, base, base.Add(2*time.Minute), 10)
+	if err != nil {
+		t.Fatalf("ListTelemetry() error = %v", err)
+	}
+	if len(events) != 2 {
+		t.Fatalf("range returned %d events, want 2", len(events))
+	}
+	if events[0].Sequence != 3 || events[1].Sequence != 2 {
+		t.Fatalf("events are not newest-first: sequences %d, %d", events[0].Sequence, events[1].Sequence)
+	}
+
+	limited, err := store.ListTelemetry(ctx, machineID, base.Add(-time.Minute), base.Add(3*time.Minute), 2)
+	if err != nil {
+		t.Fatalf("limited ListTelemetry() error = %v", err)
+	}
+	if len(limited) != 2 || limited[0].Sequence != 4 || limited[1].Sequence != 3 {
+		t.Fatalf("limited result = %+v, want newest sequences 4 and 3", limited)
+	}
+
+	empty, err := store.ListTelemetry(ctx, machineID+"-missing", base.Add(-time.Hour), base.Add(time.Hour), 10)
+	if err != nil {
+		t.Fatalf("empty ListTelemetry() error = %v", err)
+	}
+	if len(empty) != 0 {
+		t.Fatalf("unknown machine returned %d events, want 0", len(empty))
+	}
+}
+
+func TestTelemetryHistoryMigrationIndexesExist(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not set; skipping PostgreSQL migration integration test")
+	}
+
+	ctx := context.Background()
+	store, err := New(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("connect to test PostgreSQL: %v", err)
+	}
+	defer store.Close()
+
+	for _, indexName := range []string{
+		"telemetry_events_machine_time_idx",
+		"telemetry_events_machine_ingested_idx",
+		"telemetry_events_fault_time_idx",
+	} {
+		var exists bool
+		err := store.pool.QueryRow(ctx,
+			"SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = $1)",
+			indexName,
+		).Scan(&exists)
+		if err != nil {
+			t.Fatalf("inspect migration index %q: %v", indexName, err)
+		}
+		if !exists {
+			t.Errorf("migration index %q does not exist", indexName)
+		}
+	}
+}
