@@ -112,12 +112,12 @@ Likelihood and impact are qualitative ratings for the current local-development 
 | T-04 | Local process publishes forged or excessive MQTT telemetry | Medium | High | High | Broker allows anonymous access. Add broker authentication/ACLs, message limits, and publisher identity for non-demo deployments. |
 | T-05 | API or SSE resource exhaustion | Medium | High | High | A bounded per-source-IP token bucket, 16 KiB header cap, 64 KiB prediction body cap, and 8 KiB workflow body caps are implemented. Concurrent SSE connection caps, proxy-aware client identity, and load/soak validation remain outstanding. |
 | T-06 | Cross-site browser requests are mistaken for access control | Medium | High | High | CORS remains restrictive, and bearer authentication/authorization is enforced server-side independently of CORS. Continue to test both controls separately. |
-| T-07 | Secrets leak through repository, logs, or developer environment | Medium | High | High | Local fallback credentials are documented; environment-based configuration exists. Keep defaults explicitly development-only, scan commits, and avoid logging connection strings/tokens. |
+| T-07 | Secrets leak through repository, logs, or developer environment | Medium | High | High | API keys are environment-configured and are not logged; the operator key is deliberately exposed by Vite in the local browser bundle. Keep this local-only, scan commits, and use managed secrets plus rotation for remote deployments. |
 | T-08 | Malicious or compromised dependency/action changes application behaviour | Medium | High | High | Dependencies/actions are used in CI. Pin actions to reviewed immutable SHAs, scan dependencies, and review lockfiles/update provenance. |
 | T-09 | Forged or replayed telemetry corrupts model training/evaluation | Medium | High | High | Schema/topic validation and event idempotency exist, but publisher authenticity and freshness policy are absent. Authenticate publishers and define replay/retention controls. |
 | T-10 | Excessive query ranges or pagination cause database load | Medium | Medium | Medium | Pagination is bounded, but telemetry time-range span is not currently capped. Add maximum range and query budgets. |
 | T-11 | Sensitive operational data appears in logs or diagnostic exports | Low–Medium | Medium | Medium | Logs include identifiers and errors. Define redaction and retention before collecting real operator data. |
-| T-12 | Dashboard compromise enables actions as the current operator | Medium if auth added poorly | High | High | Browser is a privileged client for future write operations. Use secure session/token handling, CSRF protection where cookie-based, and server-side role checks. |
+| T-12 | Dashboard compromise enables actions as the current operator | Medium | High | High | The local dashboard carries a Vite-exposed operator API key, so anyone able to inspect its bundle can act as that operator. Never use this browser-key pattern in a shared or production deployment; adopt per-user sessions and audit attribution. |
 | T-13 | Synthetic diagnosis is presented as a verified physical root cause | Medium | High | High | Context marks data simulated and has caveats; grounding evaluation is structural only. Keep provenance visible and prohibit physical claims without verified sources. |
 | T-14 | Database volume or backup is lost, stolen, or tampered with | Low–Medium | High | Medium | Local named volume exists; backup/restore procedure is not documented. Add encrypted backups, access controls, and restore verification. |
 
@@ -125,12 +125,12 @@ Likelihood and impact are qualitative ratings for the current local-development 
 
 ### HTTP API
 
-- An unauthenticated client must not read protected machine history, alerts, evidence, diagnosis context, or work orders once authentication is introduced.
-- Only a role with explicit write permission may create predictions, update alerts, or create/update work orders. The analytics worker should use a separate service identity with prediction-ingestion permission only.
+- Requests without a valid bearer key must not read protected machine history, alerts, evidence, diagnosis context, or work orders. `/healthz` and `/readyz` remain intentionally public.
+- The operator key may read dashboard data and update alerts/work orders. The analytics key may read only machine inventory/telemetry and submit predictions; it must be denied alert, diagnosis, SSE, and work-order routes.
 - Authentication must be enforced in the Go API, not only in the React application, a reverse proxy, or CORS.
 - Authorization must be deny-by-default and evaluated for every route and resource.
-- Invalid, expired, missing, or malformed credentials must fail closed.
-- Request size, query range, execution time, and concurrent streaming limits must be bounded.
+- Missing, invalid, or malformed credentials must fail closed with HTTP 401; valid credentials without route permission must receive HTTP 403. The current static API keys do not expire and require an operational rotation procedure.
+- Request headers and JSON bodies, API request rates, query ranges, execution time, and concurrent streaming limits must be bounded. Header/body and basic per-IP request-rate limits are implemented; telemetry range and concurrent SSE caps remain outstanding.
 - Error responses must not disclose credentials, SQL text, stack traces, or internal connection details.
 - Cookie-based sessions require CSRF protection and secure cookie attributes. Bearer tokens must not be stored in browser local storage without a documented threat assessment.
 
@@ -169,9 +169,9 @@ Likelihood and impact are qualitative ratings for the current local-development 
 
 The following order is deliberate; do not expose the API publicly while any critical item remains unresolved.
 
-1. **Authentication and authorization:** Introduce an explicit identity model, protected-route policy, role matrix, and separate least-privilege analytics-worker identity. Keep health endpoints intentionally minimal.
+1. **Production identity and authorization:** The local API-key role matrix is implemented. Replace shared development keys with per-user/service identities, managed rotation/expiry, and actor attribution before remote exposure. Keep health endpoints intentionally minimal.
 2. **Transport and deployment boundary:** Preserve loopback defaults; require TLS and network restrictions for remote deployments. Add MQTT credentials and topic ACLs before allowing non-local publishers.
-3. **Abuse resistance:** Add HTTP request/concurrency limits, bounded telemetry query ranges, SSE connection limits, and rate limits for sensitive writes.
+3. **Abuse resistance:** Basic per-source-IP request rate and request/header-size limits are implemented. Add bounded telemetry query ranges, SSE connection limits, and load/soak validation; tune rate policies for deployment topology.
 4. **Auditability:** Record authenticated actor/service identity, action, resource, timestamp, and outcome for alert/work-order changes without logging secrets.
 5. **Supply-chain controls:** Pin Actions to full SHAs, add dependency and secret scanning, and document vulnerability triage.
 6. **Operational resilience:** Add metrics, structured redacted logs, backups, restore drills, and load/soak tests.
