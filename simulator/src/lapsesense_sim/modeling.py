@@ -109,6 +109,7 @@ class IsolationForestDetector:
         self.n_estimators = n_estimators
         self._model = None
         self._feature_names: tuple[str, ...] = ()
+        self._reference_values: list[float] = []
         self._metadata: dict[str, object] | None = None
 
     @property
@@ -147,6 +148,10 @@ class IsolationForestDetector:
         model.fit(matrix)
         self._model = model
         self._feature_names = names
+        self._reference_values = [
+            sorted(column)[len(column) // 2]
+            for column in zip(*matrix)
+        ]
         self._metadata = {
             "model_name": "isolation_forest",
             "model_version": "1.0.0",
@@ -176,14 +181,24 @@ class IsolationForestDetector:
         # sklearn decision_function is higher for inliers; invert its sign.
         scores = [-float(value) for value in self._model.decision_function(matrix)]
         predictions = self._model.predict(matrix)
-        return [
-            {
+        results = []
+        for row, values, score, prediction in zip(materialized, matrix, scores, predictions):
+            contributions: dict[str, float] = {}
+            for index, name in enumerate(names):
+                counterfactual = list(values)
+                counterfactual[index] = self._reference_values[index]
+                reference_score = -float(self._model.decision_function([counterfactual])[0])
+                contributions[name] = score - reference_score
+            top_feature = max(contributions, key=lambda name: abs(contributions[name]))
+            results.append({
                 **dict(row),
                 "anomaly_score": score,
                 "is_anomaly": prediction == -1,
+                "top_feature": top_feature,
+                "top_feature_contribution": contributions[top_feature],
+                "feature_contributions": contributions,
                 "model": self._metadata["model_name"],
                 "model_version": self._metadata["model_version"],
                 "model_metadata": self.metadata,
-            }
-            for row, score, prediction in zip(materialized, scores, predictions)
-        ]
+            })
+        return results

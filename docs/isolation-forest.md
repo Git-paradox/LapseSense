@@ -30,7 +30,18 @@ windows only. The simulator's `fault` value is excluded from the feature matrix
 and retained only as ground truth in scored output. Larger `anomaly_score`
 values indicate more anomalous samples (the sign of scikit-learn's
 `decision_function` is inverted). The output includes an anomaly flag and
-explicit model name/version metadata.
+explicit model name/version metadata. Each scored row also includes per-feature
+perturbation contributions: one feature at a time is replaced with its normal
+training median and the anomaly-score change is recorded. The largest absolute
+change is identified as `top_feature`.
+
+## Explanation caveats
+
+Perturbation contributions are diagnostic hints, not causal explanations.
+Features can be correlated, and changing one feature while holding all others
+fixed may create combinations that do not occur naturally. A positive
+contribution means that feature increases the anomaly score relative to its
+median-replaced counterfactual; a negative value means it decreases the score.
 
 ## Limitations
 
