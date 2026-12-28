@@ -46,7 +46,7 @@ Exit: multiple machines run reproducibly and export ground-truth datasets.
 ## Phase 4 — Analytics and predictive maintenance
 Goal: build measurable, explainable analytics.
 - [x] Extract rolling statistics, RMS, variance, and trends from leakage-separated telemetry windows.
-- Extract frequency features where appropriate.
+- [x] Extract vibration frequency features (dominant frequency, spectral centroid, and energy) with an explicit sample rate.
 - [x] Establish statistical baselines before ML.
 - [x] Add an Isolation Forest reference detector with run-level leakage-safe splitting.
 - [x] Use leakage-safe splits for classification.
