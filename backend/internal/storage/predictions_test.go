@@ -70,8 +70,18 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 		t.Fatalf("alerts = %d, want 1", len(alerts))
 	}
 	if alerts[0].PredictionID != prediction.PredictionID || alerts[0].Severity != "high" ||
-		alerts[0].FeatureContributions["vibration_rms"] != contribution {
+		alerts[0].FeatureContributions["vibration_rms"] != contribution || alerts[0].Status != "open" {
 		t.Fatalf("alert payload = %+v", alerts[0])
+	}
+
+	assigned := "operator@example.test"
+	updated, found, err := store.UpdateAlert(ctx, prediction.PredictionID, "acknowledged", assigned)
+	if err != nil || !found || updated.Status != "acknowledged" || updated.AssignedTo == nil || *updated.AssignedTo != assigned {
+		t.Fatalf("UpdateAlert() = %+v, found %v, err %v", updated, found, err)
+	}
+	updated, found, err = store.UpdateAlert(ctx, prediction.PredictionID, "resolved", "")
+	if err != nil || !found || updated.Status != "resolved" || updated.AssignedTo != nil {
+		t.Fatalf("resolve UpdateAlert() = %+v, found %v, err %v", updated, found, err)
 	}
 
 	normal := prediction
