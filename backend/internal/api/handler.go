@@ -188,10 +188,14 @@ func (handler *Handler) streamTelemetry(w http.ResponseWriter, r *http.Request) 
 			if !open {
 				return
 			}
-			if _, err := w.Write(append(append([]byte("data: "), payload...), []byte("\n\n")...)); err != nil { return }
+			if _, err := w.Write(append(append([]byte("data: "), payload...), []byte("\n\n")...)); err != nil {
+				return
+			}
 			flusher.Flush()
 		case <-heartbeat.C:
-			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil { return }
+			if _, err := w.Write([]byte(": keep-alive\n\n")); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}
