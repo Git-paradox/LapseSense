@@ -66,6 +66,7 @@ func TestRateLimitMiddlewareRefillsTokensAndSeparatesSourceIPs(t *testing.T) {
 	handler.ServeHTTP(first, request)
 	secondIP := httptest.NewRequest(http.MethodGet, "/api/v1/machines", nil)
 	secondIP.RemoteAddr = "192.0.2.11:1234"
+	secondIP.Header.Set("X-Forwarded-For", "198.51.100.99")
 	second := httptest.NewRecorder()
 	handler.ServeHTTP(second, secondIP)
 	if first.Code != http.StatusNoContent || second.Code != http.StatusNoContent {
