@@ -63,9 +63,14 @@ export type PageMeta = { count: number; limit: number; offset: number; page: num
 export type PageResponse<T> = { data: T[]; meta: PageMeta };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+const OPERATOR_API_KEY = import.meta.env.VITE_OPERATOR_API_KEY ?? "";
+
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { ...extra, Authorization: `Bearer ${OPERATOR_API_KEY}` };
+}
 
 async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, { signal });
+  const response = await fetch(`${API_BASE}${path}`, { signal, headers: authHeaders() });
   if (!response.ok) {
     throw new Error(`API request failed (${response.status})`);
   }
@@ -104,7 +109,7 @@ export async function getTelemetry(
 export async function updateAlert(predictionId: string, status: Alert["status"], assignedTo: string): Promise<Alert> {
   const response = await fetch(`${API_BASE}/api/v1/alerts/${encodeURIComponent(predictionId)}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ status, assigned_to: assignedTo }),
   });
   if (!response.ok) throw new Error(`Alert update failed (${response.status})`);
@@ -172,11 +177,36 @@ export async function updateWorkOrder(workOrderId: string, status: WorkOrder["st
 export { API_BASE };
 
 export function subscribeTelemetry(machineId: string, onEvent: (event: Telemetry) => void, onStatus: (connected: boolean) => void): () => void {
-  const source = new EventSource(`${API_BASE}/api/v1/machines/${encodeURIComponent(machineId)}/stream`);
-  source.onopen = () => onStatus(true);
-  source.onmessage = (message) => {
-    try { onEvent(JSON.parse(message.data) as Telemetry); } catch { /* Ignore malformed stream frames. */ }
-  };
-  source.onerror = () => onStatus(false);
-  return () => source.close();
+  const controller = new AbortController();
+  void (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/api/v1/machines/${encodeURIComponent(machineId)}/stream`, {
+        headers: authHeaders({ Accept: "text/event-stream" }),
+        signal: controller.signal,
+      });
+      if (!response.ok || !response.body) throw new Error(`Telemetry stream failed (${response.status})`);
+      onStatus(true);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\\r?\\n\\r?\\n/);
+        buffer = frames.pop() ?? "";
+        for (const frame of frames) {
+          const data = frame.split(/\\r?\\n/).filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trim()).join("\\n");
+          if (data) {
+            try { onEvent(JSON.parse(data) as Telemetry); } catch { /* Ignore malformed stream frames. */ }
+          }
+        }
+      }
+      if (!controller.signal.aborted) onStatus(false);
+    } catch {
+      if (!controller.signal.aborted) onStatus(false);
+    }
+  })();
+  return () => controller.abort();
 }
