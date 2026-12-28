@@ -37,8 +37,8 @@ Exit: backend restart does not lose accepted events; duplicate delivery creates 
 Goal: expand from one motor to a configurable virtual factory.
 - [x] Define machine profiles and operating modes, including deterministic warm-up, running, idle, and shutdown schedules.
 - [x] Support multiple independent machines and run IDs through deterministic fleet configuration.
-- Add normal load cycles, warm-up, idle, shutdown, and fault progression.
-- Add controlled fault injection with documented parameters.
+- [x] Add normal load cycles, warm-up, idle, shutdown, and fault progression.
+- [x] Add controlled fault injection with documented parameters.
 - Support simulation speed and deterministic replay.
 - Generate labelled datasets.
 Exit: multiple machines run reproducibly and export ground-truth datasets.
