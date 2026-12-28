@@ -136,7 +136,9 @@ func (handler *Handler) listTelemetry(w http.ResponseWriter, r *http.Request) {
 	}
 
 	limit, offset, ok := parsePagination(w, r, 100, 500)
-	if !ok { return }
+	if !ok {
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
