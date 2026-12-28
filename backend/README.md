@@ -15,15 +15,16 @@ From the repository root:
 docker compose up -d postgres mosquitto
 ```
 
-On a fresh database, apply all three migrations in order:
+On a fresh database, apply all four migrations in order:
 
 ```powershell
 Get-Content -Raw .\backend\migrations\000001_initial_telemetry.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 Get-Content -Raw .\backend\migrations\000002_anomaly_predictions.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 Get-Content -Raw .\backend\migrations\000003_alert_lifecycle.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000004_maintenance_work_orders.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
 
-Do not reapply migrations on every start. The first migration creates machine, run and telemetry tables; the second creates durable model-prediction storage; the third adds alert status and assignment.
+Do not reapply migrations on every start. The first migration creates machine, run and telemetry tables; the second creates durable model-prediction storage; the third adds alert status and assignment; the fourth adds alert-linked maintenance work orders.
 
 ## Run the backend
 
@@ -57,6 +58,9 @@ The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API o
 | `POST /api/v1/predictions` | Persist a model prediction |
 | `GET /api/v1/alerts` | List anomalous predictions and workflow state |
 | `PATCH /api/v1/alerts/{predictionID}` | Update alert status and assignee |
+| `POST /api/v1/work-orders` | Create or retrieve the one work order linked to an anomaly alert |
+| `GET /api/v1/work-orders` | List work orders, optionally filtered by machine and status |
+| `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and technician assignment |
 
 ### Telemetry history
 
@@ -93,7 +97,7 @@ Returns only records whose model producer set `is_anomaly: true`, newest first.
 
 Alerts include model identity, score, threshold, severity, stored explanation metadata, workflow status and assignee. Status can be `open`, `acknowledged`, or `resolved`. `assigned_to` is an optional operator label (maximum 120 characters); send an empty string to clear it. The endpoint is not authenticated and is intended only for local development until the security phase is complete.
 
-See [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples.
+See [the prediction and alert contract](../docs/prediction-alert-contract.md) for the complete request shape and examples. Work orders can be created only from stored anomalous predictions; each alert can have at most one work order. Status is `open`, `in_progress`, `completed`, or `cancelled`. Completion timestamps are set and cleared consistently when work orders move between states.
 
 ## Examples
 
