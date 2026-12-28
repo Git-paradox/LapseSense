@@ -26,7 +26,8 @@ class PredictionWorkerError(RuntimeError):
 
 
 def _request_json(api_url: str, path: str, *, params: dict[str, str] | None = None,
-                  payload: dict[str, Any] | None = None, timeout: float = 15.0,\n                  api_key: str | None = None) -> dict[str, Any]:
+                  payload: dict[str, Any] | None = None, timeout: float = 15.0,
+                  api_key: str | None = None) -> dict[str, Any]:
     url = api_url.rstrip("/") + path
     if params:
         url += "?" + urlencode(params)
@@ -35,7 +36,8 @@ def _request_json(api_url: str, path: str, *, params: dict[str, str] | None = No
         url,
         data=data,
         headers={"Accept": "application/json",
-                 **({"Content-Type": "application/json"} if data else {}),\n                 **({"Authorization": f"Bearer {api_key}"} if api_key else {})},
+                 **({"Content-Type": "application/json"} if data else {}),
+                 **({"Authorization": f"Bearer {api_key}"} if api_key else {})},
         method="POST" if data is not None else "GET",
     )
     try:
@@ -55,7 +57,8 @@ def _request_json(api_url: str, path: str, *, params: dict[str, str] | None = No
 
 def fetch_persisted_feature_rows(api_url: str, lookback_hours: float = 168.0,
                                  machine_id: str = "", window_size: int = 8,
-                                 stride: int = 2, sample_rate_hz: float = 1.0
+                                 stride: int = 2, sample_rate_hz: float = 1.0,
+                                 api_key: str | None = None
                                  ) -> list[dict[str, object]]:
     """Fetch persisted telemetry and extract features independently per machine/run."""
     if not math.isfinite(lookback_hours) or lookback_hours <= 0:
