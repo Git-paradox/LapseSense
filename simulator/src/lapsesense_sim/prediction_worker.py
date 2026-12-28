@@ -76,8 +76,11 @@ def fetch_persisted_feature_rows(api_url: str, lookback_hours: float = 168.0,
             break
         page += 1
 
-    if machine_id and not machines:
-        raise PredictionWorkerError(f"machine {machine_id!r} was not found")
+    if machine_id:
+        machines = [item for item in machines
+                    if str(item.get("machine_id", "")).casefold() == machine_id.casefold()]
+        if not machines:
+            raise PredictionWorkerError(f"machine {machine_id!r} was not found")
     if not machines:
         raise PredictionWorkerError("no persisted machines were found")
 
