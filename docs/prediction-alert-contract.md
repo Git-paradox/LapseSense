@@ -97,11 +97,16 @@ so this workflow endpoint is for local development only.
   the alerts endpoint.
 - Simulator `fault` labels remain ground truth and are never converted into
   predictions by the API.
-- The current analytics runner does not automatically post predictions to this
-  endpoint. A producer/worker integration is a subsequent increment.
+- `scripts/run_prediction_worker.py` reads persisted telemetry through the machine and telemetry APIs, extracts rolling features, fits the statistical baseline and/or Isolation Forest on normal training windows, selects a threshold using validation runs, and posts held-out-run predictions to this endpoint. It requires at least three distinct persisted runs and mixed normal/fault validation and held-out splits. It never sends simulator ground-truth labels in prediction requests.
 - Severity is supplied by the prediction producer; the API validates the
   allowed vocabulary but does not invent a severity from an arbitrary score.
 
+
+## Analytics prediction worker
+
+Run `python scripts/run_prediction_worker.py --api-url http://127.0.0.1:8080 --lookback-hours 168 --model both` after the Go API is ready and a sufficiently diverse fleet history has been persisted. The worker pages through machine inventory and telemetry history, extracts rolling windows, and splits by `run_id` to prevent overlapping windows from crossing training, validation, and held-out sets. Detectors fit on normal training windows only; thresholds are selected using validation labels; only held-out windows are submitted. The worker supports `--machine-id`, `--seed`, and `--model` (`both`, `statistical_baseline`, or `isolation_forest`).
+
+Prediction IDs are UUIDv5 values derived from model name/version, machine ID, run ID, and window end sequence. A repeat run therefore receives the API's idempotent `inserted: false` response rather than creating duplicate records. Simulator `fault` labels are used as training and evaluation targets only; they are not copied into prediction payloads or model metadata. The worker requires at least three distinct runs and both normal and fault windows in validation and held-out splits.
 
 ## Maintenance work orders
 
