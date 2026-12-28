@@ -17,7 +17,7 @@ const (
 )
 
 type rateBucket struct {
-	tokens    float64
+	tokens   float64
 	lastFill  time.Time
 	lastSeen  time.Time
 }
