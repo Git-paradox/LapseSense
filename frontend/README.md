@@ -38,7 +38,7 @@ API beyond the local development environment.
 
 - Factory machine registry with client-side ID filtering.
 - Machine detail view with latest stored sensor values.
-- Temperature trend with selectable 1-hour, 6-hour, 24-hour, and 7-day history windows (up to 500 records per query).
+- Four independently scaled sensor trend charts for temperature, vibration, motor speed, and load, with selectable 1-hour, 6-hour, 24-hour, and 7-day history windows (up to 500 records per query).
 - Fault timeline based on simulator ground-truth labels in the selected time window.
 - Recent telemetry table and simulator ground-truth fault labels.
 - Model-generated anomaly alert inbox with machine and severity filters, score/threshold details, and 30-second refresh.
@@ -46,5 +46,5 @@ API beyond the local development environment.
 - Machine registry refresh every 15 seconds.
 - Per-machine Server-Sent Events stream updates telemetry as it is persisted.
 
-Alert acknowledgement, assignment, resolution, maintenance work orders, and server-side pagination are not implemented yet. The historical chart refreshes when a range is selected; new persisted events are appended to the detail metrics, table, and fault timeline through SSE. Fault labels shown are simulator ground truth, not model
+Maintenance work orders and server-side pagination are not implemented yet. The historical chart refreshes when a range is selected; new persisted events are appended to the detail metrics, table, and fault timeline through SSE. Fault labels shown are simulator ground truth, not model
 predictions.
