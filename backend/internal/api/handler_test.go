@@ -22,11 +22,11 @@ type fakeStore struct {
 	gotID      string
 	gotFrom    time.Time
 	gotTo      time.Time
-	gotLimit   int
-	updatedAlert storage.AlertSummary
-	updateFound bool
-	updateID string
-	updateStatus string
+	gotLimit      int
+	updatedAlert  storage.AlertSummary
+	updateFound   bool
+	updateID      string
+	updateStatus  string
 	updateAssignee string
 }
 
@@ -212,7 +212,7 @@ func TestDashboardCORSAllowsPredictionPOST(t *testing.T) {
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("preflight status = %d, want 204", response.Code)
 	}
-	if !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "POST") {
+	if !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "POST") || !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "PATCH") {
 		t.Fatalf("allowed methods = %q, want POST", response.Header().Get("Access-Control-Allow-Methods"))
 	}
 }
