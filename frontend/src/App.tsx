@@ -259,7 +259,7 @@ export default function App() {
                   </div>
                   <div className="work-order-foot">Created {new Date(item.created_at).toLocaleString()}{item.completed_at ? ` · Completed ${new Date(item.completed_at).toLocaleString()}` : ""}</div>
                 </div>)}
-                {!workOrders.some((item) => item.prediction_id === alert.prediction_id) && <div className="create-work-order-row"><span>Turn this alert into a trackable maintenance task.</span><button className="range-button" disabled={savingWorkOrder === alert.prediction_id || alert.status === "open" && false} onClick={() => void createOrder(alert)}>{savingWorkOrder === alert.prediction_id ? "Creating…" : "Create work order"}</button></div>}
+                {!workOrders.some((item) => item.prediction_id === alert.prediction_id) && <div className="create-work-order-row"><span>Turn this alert into a trackable maintenance task.</span><button className="range-button" disabled={savingWorkOrder === alert.prediction_id} onClick={() => void createOrder(alert)}>{savingWorkOrder === alert.prediction_id ? "Creating…" : "Create work order"}</button></div>}
               </article>)}</div>
             )}
             <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Assignment is a free-text operator label; maintenance work orders are linked one-to-one with anomaly alerts. Authentication and audit history are not implemented.</p>
