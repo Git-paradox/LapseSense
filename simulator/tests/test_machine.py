@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from forgesense_sim.machine import VirtualMachine
+from lapsesense_sim.machine import VirtualMachine
 
 
 class VirtualMachineTests(unittest.TestCase):
