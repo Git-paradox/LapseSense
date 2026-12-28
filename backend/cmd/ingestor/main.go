@@ -40,7 +40,8 @@ func main() {
 	topic := envOrDefault("MQTT_TOPIC", mqttconsumer.DefaultTopic)
 	clientID := envOrDefault("MQTT_CLIENT_ID", "lapsesense-go-ingestor")
 
-	consumer, err := mqttconsumer.NewConsumer(brokerURL, clientID, topic, store)
+	stream := api.NewStreamHub()
+	consumer, err := mqttconsumer.NewConsumer(brokerURL, clientID, topic, store, stream.Publish)
 	if err != nil {
 		log.Fatalf("configure MQTT consumer: %v", err)
 	}
@@ -52,7 +53,7 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           api.NewHandler(store),
+		Handler:           api.NewHandler(store, stream),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	serverErrors := make(chan error, 1)
