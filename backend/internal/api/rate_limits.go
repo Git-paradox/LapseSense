@@ -111,5 +111,5 @@ func (limiter *ipRateLimiter) allow(ip string, now time.Time) (bool, time.Durati
 		bucket.lastSeen = now
 		return true, 0
 	}
-	return false, time.Duration(math.Ceil((1-bucket.tokens)/limiter.rate*float64(time.Second)))
+	return false, time.Duration(math.Ceil((1 - bucket.tokens) / limiter.rate * float64(time.Second)))
 }
