@@ -83,6 +83,33 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 		t.Fatalf("stored rows = %d, want 1", count)
 	}
 
+	machines, err := store.ListMachines(ctx)
+	if err != nil {
+		t.Fatalf("ListMachines() error = %v", err)
+	}
+	foundMachine := false
+	for _, machine := range machines {
+		if machine.MachineID == machineID {
+			foundMachine = true
+			if machine.EventCount != 1 {
+				t.Fatalf("machine event count = %d, want 1", machine.EventCount)
+			}
+		}
+	}
+	if !foundMachine {
+		t.Fatalf("ListMachines() did not return %q", machineID)
+	}
+
+	from := event.Timestamp.Add(-time.Minute)
+	to := event.Timestamp.Add(time.Minute)
+	events, err := store.ListTelemetry(ctx, machineID, from, to, 10)
+	if err != nil {
+		t.Fatalf("ListTelemetry() error = %v", err)
+	}
+	if len(events) != 1 || events[0].EventID != event.EventID {
+		t.Fatalf("ListTelemetry() = %+v, want one event %q", events, event.EventID)
+	}
+
 	_, err = store.pool.Exec(ctx, "DELETE FROM telemetry_events WHERE machine_id = $1", machineID)
 	if err != nil {
 		t.Fatalf("clean up test telemetry: %v", err)
