@@ -9,6 +9,7 @@ class VirtualMachine:
     """Generate synthetic telemetry for one virtual industrial motor."""
 
     VALID_FAULTS = {"normal", "bearing_wear", "overheating"}
+    OPERATING_STATES = {"WARMING_UP", "RUNNING", "IDLE", "SHUTDOWN"}
 
     def __init__(self, machine_id, fault="normal", seed=None, run_id=None):
         if not machine_id or not machine_id.strip():
@@ -22,24 +23,38 @@ class VirtualMachine:
         self.run_id = run_id or str(uuid.uuid4())
         self.fault = fault
         self.random = random.Random(seed)
-        self.temperature = 62.0
-        self.vibration = 2.0
-        self.rpm = 1450.0
-        self.load = 70.0
+        self.temperature = 25.0
+        self.vibration = 0.4
+        self.rpm = 0.0
+        self.load = 0.0
         self.sequence = 0
         self.fault_progress = 0
 
-    def update(self):
-        """Advance the simulation and create one uniquely identified event."""
+    def update(self, operating_state="RUNNING"):
+        """Advance one tick in the requested operating state and emit an event."""
+        if operating_state not in self.OPERATING_STATES:
+            raise ValueError(
+                "operating_state must be one of: "
+                + ", ".join(sorted(self.OPERATING_STATES))
+            )
+
         self.sequence += 1
-        self.load += self.random.gauss(0, 1.5)
-        self.load = max(40.0, min(95.0, self.load))
+        targets = {
+            "WARMING_UP": (30.0, 900.0, 32.0),
+            "RUNNING": (70.0, 1450.0, 64.4),
+            "IDLE": (15.0, 350.0, 31.3),
+            "SHUTDOWN": (0.0, 0.0, 25.0),
+        }
+        target_load, target_rpm, target_temperature = targets[operating_state]
 
-        target_rpm = 1500.0 - (self.load * 0.7)
-        self.rpm += (target_rpm - self.rpm) * 0.15
-        self.rpm += self.random.gauss(0, 2.0)
+        self.load += (target_load - self.load) * 0.2
+        self.load += self.random.gauss(0, 0.5 if operating_state != "SHUTDOWN" else 0.1)
+        self.load = max(0.0, min(100.0, self.load))
 
-        target_temperature = 35.0 + (self.load * 0.42)
+        self.rpm += (target_rpm - self.rpm) * 0.2
+        self.rpm += self.random.gauss(0, 1.0 if operating_state != "SHUTDOWN" else 0.2)
+        self.rpm = max(0.0, self.rpm)
+
         if self.fault == "overheating":
             target_temperature += 18.0
             injected_fault = "OVERHEATING"
@@ -50,11 +65,12 @@ class VirtualMachine:
             injected_fault = None
 
         self.temperature += (target_temperature - self.temperature) * 0.08
-        self.temperature += self.random.gauss(0, 0.25)
+        self.temperature += self.random.gauss(0, 0.15)
 
-        self.vibration += (2.0 - self.vibration) * 0.2
-        self.vibration += self.random.gauss(0, 0.12)
-        if self.fault == "bearing_wear":
+        vibration_target = 0.4 if operating_state == "SHUTDOWN" else 2.0
+        self.vibration += (vibration_target - self.vibration) * 0.2
+        self.vibration += self.random.gauss(0, 0.05)
+        if self.fault == "bearing_wear" and operating_state != "SHUTDOWN":
             self.fault_progress += 1
             self.vibration += 0.015 * self.fault_progress
 
@@ -65,7 +81,7 @@ class VirtualMachine:
             "machine_id": self.machine_id,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "sequence": self.sequence,
-            "operating_state": "RUNNING",
+            "operating_state": operating_state,
             "sensors": {
                 "temperature_c": round(self.temperature, 2),
                 "vibration_mm_s": round(self.vibration, 3),
