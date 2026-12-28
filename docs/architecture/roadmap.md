@@ -85,7 +85,7 @@ Exit: summaries cite source events and do not invent measurements.
 ## Phase 7 — Production engineering and portfolio release
 - [x] Complete architecture-based security review and threat model; document assets, trust boundaries, abuse cases, current controls, residual risks, and ordered remediation gates.
 - [x] Add API key authentication and role-based authorization: operator reads/workflow writes and analytics-scoped telemetry reads and prediction ingestion; require credentials at startup.
-- Rate and input-size limits.
+- [x] Rate and input-size limits: configurable per-source-IP token bucket, bounded client tracking, 16 KiB request headers, 64 KiB prediction bodies, and 8 KiB alert/work-order mutation bodies with HTTP 413 responses.
 - Metrics, traces, structured logs, and dashboards.
 - Load and soak tests.
 - CI quality gates and dependency scanning.
