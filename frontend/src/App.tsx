@@ -10,30 +10,48 @@ function Metric({ label, value, unit }: { label: string; value: string | number;
   return <div className="metric"><span>{label}</span><strong>{value}<small>{unit}</small></strong></div>;
 }
 
-function TrendChart({ events }: { events: Telemetry[] }) {
-  const points = [...events].reverse();
-  const values = points.map((event) => event.sensors.temperature_c);
+type SensorKey = keyof Telemetry["sensors"];
+
+const sensorCharts: { key: SensorKey; label: string; unit: string; digits: number; className: string }[] = [
+  { key: "temperature_c", label: "Temperature", unit: "°C", digits: 1, className: "sensor-temperature" },
+  { key: "vibration_mm_s", label: "Vibration", unit: "mm/s", digits: 2, className: "sensor-vibration" },
+  { key: "rpm", label: "Motor speed", unit: "RPM", digits: 0, className: "sensor-rpm" },
+  { key: "load_percent", label: "Load", unit: "%", digits: 1, className: "sensor-load" },
+];
+
+function SensorTrendChart({ events, sensor }: { events: Telemetry[]; sensor: typeof sensorCharts[number] }) {
+  const values = [...events].reverse().map((event) => event.sensors[sensor.key]);
   if (values.length < 2) {
-    return <div className="chart-empty">Not enough telemetry to draw a trend yet.</div>;
+    return <article className="sensor-chart"><div className="sensor-chart-heading"><strong>{sensor.label}</strong><span>{sensor.unit}</span></div><div className="chart-empty">Not enough telemetry to draw a trend yet.</div></article>;
   }
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const range = max - min || 1;
+  const range = max - min || Math.max(Math.abs(max) * 0.05, 1);
+  const lower = min - (max === min ? range * 0.5 : range * 0.08);
+  const upper = max + (max === min ? range * 0.5 : range * 0.08);
   const coords = values.map((value, index) => {
     const x = 12 + (index / (values.length - 1)) * 676;
-    const y = 146 - ((value - min) / range) * 116;
+    const y = 146 - ((value - lower) / (upper - lower)) * 116;
     return `${x},${y}`;
   }).join(" ");
+  const latest = values[values.length - 1];
   return (
-    <div className="chart-wrap">
-      <div className="chart-labels"><span>Temperature · °C</span><span>{min.toFixed(1)}° — {max.toFixed(1)}°</span></div>
-      <svg viewBox="0 0 700 165" role="img" aria-label="Temperature trend over the latest telemetry events">
+    <article className={`sensor-chart ${sensor.className}`}>
+      <div className="sensor-chart-heading"><div><strong>{sensor.label}</strong><span>{sensor.unit}</span></div><div className="sensor-chart-current"><strong>{latest.toFixed(sensor.digits)}</strong><small>latest</small></div></div>
+      <div className="sensor-chart-range"><span>{min.toFixed(sensor.digits)} min</span><span>{max.toFixed(sensor.digits)} max</span></div>
+      <svg viewBox="0 0 700 165" role="img" aria-label={`${sensor.label} trend over ${values.length} telemetry events`}>
         {[30, 70, 110, 150].map((y) => <line key={y} x1="12" x2="688" y1={y} y2={y} className="grid-line" />)}
-        <polyline points={coords} className="trend-line" />
+        <polyline points={coords} className="sensor-trend-line" />
       </svg>
       <div className="chart-foot"><span>Older</span><span>Latest</span></div>
-    </div>
+    </article>
   );
+}
+
+function SensorTrendGrid({ events }: { events: Telemetry[] }) {
+  return <section className="sensor-chart-grid" aria-label="Multi-sensor telemetry trends">
+    {sensorCharts.map((sensor) => <SensorTrendChart key={sensor.key} events={events} sensor={sensor} />)}
+  </section>;
 }
 
 export default function App() {
@@ -231,7 +249,8 @@ export default function App() {
                           <button key={value} className={range === value ? "range-button active" : "range-button"} aria-pressed={range === value} onClick={() => setRange(value)}>{label}</button>)}
                       </div>
                     </div>
-                    <div className="chart-panel"><TrendChart events={events} /></div>
+                    <div className="chart-section-heading"><div><span className="eyebrow">SENSOR TRENDS</span><strong>Multi-sensor history</strong></div><span>Independent scales · {events.length} samples</span></div>
+                    <SensorTrendGrid events={events} />
                     <div className="section-heading"><h3>Recent telemetry</h3><span>Newest first · {events.length} records · {range} window</span></div>
                     {events.length === 0 ? <div className="empty-state">No telemetry found in this time window.</div> : <div className="table-wrap"><table><thead><tr><th>TIME</th><th>STATE</th><th>TEMP.</th><th>VIBRATION</th><th>LABEL</th></tr></thead><tbody>{events.slice(0, 8).map((event) => <tr key={event.event_id}><td>{new Date(event.timestamp).toLocaleTimeString()}</td><td>{event.operating_state.replaceAll("_", " ")}</td><td>{event.sensors.temperature_c.toFixed(1)}°</td><td>{event.sensors.vibration_mm_s.toFixed(2)}</td><td>{event.fault ? <span className="fault-tag">{event.fault}</span> : <span className="normal-tag">NORMAL</span>}</td></tr>)}</tbody></table></div>}
                     <div className="section-heading"><h3>Fault timeline</h3><span>Simulator ground truth · {events.filter((event) => Boolean(event.fault)).length} events</span></div>
