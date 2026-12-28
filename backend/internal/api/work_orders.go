@@ -16,6 +16,12 @@ import (
 	"github.com/Git-paradox/LapseSense/backend/internal/storage"
 )
 
+type workOrderStore interface {
+	CreateWorkOrder(ctx context.Context, item storage.WorkOrder) (storage.WorkOrder, bool, bool, error)
+	ListWorkOrders(ctx context.Context, machineID, status string, limit int) ([]storage.WorkOrder, error)
+	UpdateWorkOrder(ctx context.Context, id, status, assignedTo string) (storage.WorkOrder, bool, error)
+}
+
 var workOrderUUIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`)
 
 type createWorkOrderRequest struct {
@@ -106,7 +112,12 @@ func (handler *Handler) createWorkOrder(w http.ResponseWriter, r *http.Request) 
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	created, inserted, alertExists, err := handler.store.CreateWorkOrder(ctx, item)
+	orders, ok := handler.store.(workOrderStore)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "work_order_storage_unavailable")
+		return
+	}
+	created, inserted, alertExists, err := orders.CreateWorkOrder(ctx, item)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "work_order_create_failed")
 		return
@@ -142,7 +153,12 @@ func (handler *Handler) listWorkOrders(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	items, err := handler.store.ListWorkOrders(ctx, machineID, status, limit)
+	orders, ok := handler.store.(workOrderStore)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "work_order_storage_unavailable")
+		return
+	}
+	items, err := orders.ListWorkOrders(ctx, machineID, status, limit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "work_order_query_failed")
 		return
@@ -183,7 +199,12 @@ func (handler *Handler) updateWorkOrder(w http.ResponseWriter, r *http.Request) 
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	item, found, err := handler.store.UpdateWorkOrder(ctx, id, input.Status, input.AssignedTo)
+	orders, ok := handler.store.(workOrderStore)
+	if !ok {
+		writeError(w, http.StatusNotImplemented, "work_order_storage_unavailable")
+		return
+	}
+	item, found, err := orders.UpdateWorkOrder(ctx, id, input.Status, input.AssignedTo)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "work_order_update_failed")
 		return
