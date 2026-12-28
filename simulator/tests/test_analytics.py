@@ -77,10 +77,11 @@ class RollingFeatureTests(unittest.TestCase):
     def test_frequency_features_detect_known_sine_frequency(self):
         import math
 
-        rows = [
-            event("M1", "R1", index + 1, 2 + math.sin(2 * math.pi * index / 8))
-            for index in range(8)
-        ]
+        rows = []
+        for index in range(8):
+            row = event("M1", "R1", index + 1, 30)
+            row["vibration_mm_s"] = 2 + math.sin(2 * math.pi * index / 8)
+            rows.append(row)
         feature = extract_rolling_features(rows, window_size=8, sample_rate_hz=8)[0]
         self.assertAlmostEqual(feature["vibration_dominant_frequency_hz"], 1.0)
         self.assertGreater(feature["vibration_spectral_centroid_hz"], 0)
