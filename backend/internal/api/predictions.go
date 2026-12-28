@@ -8,7 +8,6 @@ import (
 	"math"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -60,7 +59,7 @@ func (handler *Handler) listAlerts(w http.ResponseWriter, r *http.Request) {
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	severity := strings.TrimSpace(r.URL.Query().Get("severity"))
 	switch status {
-	case "", "open", "acknowledged", "resolved":
+	case "", "active", "open", "acknowledged", "resolved":
 	default:
 		writeError(w, http.StatusBadRequest, "invalid_alert_status")
 		return
