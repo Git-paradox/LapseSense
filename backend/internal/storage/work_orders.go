@@ -89,10 +89,10 @@ func (store *Store) ListWorkOrders(ctx context.Context, machineID, status, prior
 	}
 	rows, err := store.pool.Query(ctx, `SELECT `+workOrderColumns+`
         FROM maintenance_work_orders
-        WHERE ($1 = '' OR machine_id = $1) AND ($2 = '' OR status = $2)
+        WHERE ($1 = '' OR machine_id = $1) AND ($2 = '' OR status = $2) AND ($3 = '' OR priority = $3)
         ORDER BY CASE WHEN status IN ('completed','cancelled') THEN 1 ELSE 0 END,
-                 due_at ASC NULLS LAST, created_at DESC
-        LIMIT $3`, machineID, status, limit)
+                 due_at ASC NULLS LAST, created_at DESC, work_order_id DESC
+        LIMIT $4 OFFSET $5`, machineID, status, priority, limit, offset)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query maintenance work orders: %w", err)
 	}
