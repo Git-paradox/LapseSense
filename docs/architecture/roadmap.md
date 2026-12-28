@@ -52,7 +52,7 @@ Goal: build measurable, explainable analytics.
 - [x] Use leakage-safe splits for classification.
 - [x] Report precision, recall, F1, false-alarm rate, and detection delay using held-out runs.
 - [x] Version models and attach JSON-safe training/configuration metadata to every prediction.
-- Provide feature-level explanations and caveats.
+- [x] Provide per-feature baseline z-scores and Isolation Forest perturbation explanations, with caveats.
 Exit: reproducible held-out evaluation report with baselines and limitations.
 
 ## Phase 5 — Operator dashboard
