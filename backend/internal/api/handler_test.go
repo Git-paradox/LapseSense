@@ -23,6 +23,11 @@ type fakeStore struct {
 	gotFrom    time.Time
 	gotTo      time.Time
 	gotLimit   int
+	updatedAlert storage.AlertSummary
+	updateFound bool
+	updateID string
+	updateStatus string
+	updateAssignee string
 }
 
 func (fake *fakeStore) Ping(context.Context) error { return fake.pingErr }
@@ -48,6 +53,11 @@ func (fake *fakeStore) ListAlerts(_ context.Context, machineID string, limit int
 	fake.gotID = machineID
 	fake.gotLimit = limit
 	return fake.alerts, nil
+}
+
+func (fake *fakeStore) UpdateAlert(_ context.Context, predictionID, status, assignedTo string) (storage.AlertSummary, bool, error) {
+	fake.updateID, fake.updateStatus, fake.updateAssignee = predictionID, status, assignedTo
+	return fake.updatedAlert, fake.updateFound, nil
 }
 
 func TestHealthAndReadiness(t *testing.T) {
@@ -204,5 +214,56 @@ func TestDashboardCORSAllowsPredictionPOST(t *testing.T) {
 	}
 	if !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "POST") {
 		t.Fatalf("allowed methods = %q, want POST", response.Header().Get("Access-Control-Allow-Methods"))
+	}
+}
+
+func TestUpdateAlertLifecycle(t *testing.T) {
+	id := "018f3e2a-7b4c-7d91-8e6f-1234567890ab"
+	database := &fakeStore{
+		updateFound: true,
+		updatedAlert: storage.AlertSummary{
+			PredictionID: id, Status: "acknowledged",
+		},
+	}
+	handler := NewHandler(database)
+	body := `{"status":"acknowledged","assigned_to":"operator@example.test"}`
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPatch, "/api/v1/alerts/"+id, strings.NewReader(body)))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", response.Code, response.Body.String())
+	}
+	if database.updateID != id || database.updateStatus != "acknowledged" || database.updateAssignee != "operator@example.test" {
+		t.Fatalf("update args = %q %q %q", database.updateID, database.updateStatus, database.updateAssignee)
+	}
+}
+
+func TestUpdateAlertRejectsInvalidRequests(t *testing.T) {
+	handler := NewHandler(&fakeStore{})
+	id := "018f3e2a-7b4c-7d91-8e6f-1234567890ab"
+	for _, body := range []string{
+		`{"status":"closed"}`,
+		`{"status":"open","unknown":true}`,
+		`{"status":"acknowledged","assigned_to":"` + strings.Repeat("x", 121) + `"}`,
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodPatch, "/api/v1/alerts/"+id, strings.NewReader(body)))
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("body %s status = %d, want 400", body, response.Code)
+		}
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPatch, "/api/v1/alerts/not-a-uuid", strings.NewReader(`{"status":"open"}`)))
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("invalid ID status = %d, want 400", response.Code)
+	}
+}
+
+func TestUpdateAlertReturnsNotFound(t *testing.T) {
+	handler := NewHandler(&fakeStore{})
+	id := "018f3e2a-7b4c-7d91-8e6f-1234567890ab"
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPatch, "/api/v1/alerts/"+id, strings.NewReader(`{"status":"resolved"}`)))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", response.Code)
 	}
 }
