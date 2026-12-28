@@ -82,6 +82,26 @@ class DiagnosisEvaluationTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertTrue(result["stale_context"])
 
+    def test_rejects_malformed_claim_kind_and_invalid_event_timestamp(self):
+        malformed = self.evaluate([
+            {"kind": ["telemetry"], "text": "Malformed kind.", "evidence_refs": ["event:event-001"]},
+        ])
+        self.assertFalse(malformed["passed"])
+        self.assertEqual(malformed["unsupported_claims"], 1)
+
+        context = {
+            **self.context,
+            "facts": {
+                **self.context["facts"],
+                "telemetry": [{"event_id": "event-001", "timestamp": "not-a-time"}],
+            },
+        }
+        stale = self.evaluate([
+            {"kind": "telemetry", "text": "An event was recorded.", "evidence_refs": ["event:event-001"]},
+        ], context=context)
+        self.assertTrue(stale["stale_context"])
+        self.assertFalse(stale["passed"])
+
     def test_rejects_physical_measurement_provenance(self):
         context = {**self.context, "facts": {**self.context["facts"], "is_physical_measurement": True}}
         result = self.evaluate([
