@@ -18,6 +18,8 @@ type workOrderFakeStore struct {
 	alertExists bool
 	inserted    bool
 	status      string
+	priority    string
+	gotOffset   int
 	assignee    string
 }
 
@@ -26,9 +28,9 @@ func (fake *workOrderFakeStore) CreateWorkOrder(_ context.Context, item storage.
 	return item, fake.inserted, fake.alertExists, nil
 }
 
-func (fake *workOrderFakeStore) ListWorkOrders(_ context.Context, machineID, status string, limit int) ([]storage.WorkOrder, error) {
-	fake.gotID, fake.status, fake.gotLimit = machineID, status, limit
-	return fake.items, nil
+func (fake *workOrderFakeStore) ListWorkOrders(_ context.Context, machineID, status, priority string, limit, offset int) ([]storage.WorkOrder, int, error) {
+	fake.gotID, fake.status, fake.priority, fake.gotLimit, fake.gotOffset = machineID, status, priority, limit, offset
+	return fake.items, len(fake.items), nil
 }
 
 func (fake *workOrderFakeStore) UpdateWorkOrder(_ context.Context, id, status, assignedTo string) (storage.WorkOrder, bool, error) {
@@ -78,9 +80,9 @@ func TestListAndUpdateWorkOrders(t *testing.T) {
 	}
 	handler := NewHandler(database)
 	response := httptest.NewRecorder()
-	path := "/api/v1/work-orders?machine_id=MOTOR-001&status=open&limit=20"
+	path := "/api/v1/work-orders?machine_id=MOTOR-001&status=open&priority=high&limit=20&page=2"
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
-	if response.Code != http.StatusOK || database.gotID != "MOTOR-001" || database.status != "open" || database.gotLimit != 20 {
+	if response.Code != http.StatusOK || database.gotID != "MOTOR-001" || database.status != "open" || database.priority != "high" || database.gotLimit != 20 || database.gotOffset != 20 {
 		t.Fatalf("list status=%d filters=%+v", response.Code, database)
 	}
 	response = httptest.NewRecorder()
