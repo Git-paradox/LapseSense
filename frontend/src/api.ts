@@ -179,33 +179,38 @@ export { API_BASE };
 export function subscribeTelemetry(machineId: string, onEvent: (event: Telemetry) => void, onStatus: (connected: boolean) => void): () => void {
   const controller = new AbortController();
   void (async () => {
-    try {
-      const response = await fetch(`${API_BASE}/api/v1/machines/${encodeURIComponent(machineId)}/stream`, {
-        headers: authHeaders({ Accept: "text/event-stream" }),
-        signal: controller.signal,
-      });
-      if (!response.ok || !response.body) throw new Error(`Telemetry stream failed (${response.status})`);
-      onStatus(true);
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split(/\r?\n\r?\n/);
-        buffer = frames.pop() ?? "";
-        for (const frame of frames) {
-          const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trim()).join("\n");
-          if (data) {
-            try { onEvent(JSON.parse(data) as Telemetry); } catch { /* Ignore malformed stream frames. */ }
+    while (!controller.signal.aborted) {
+      try {
+        const response = await fetch(`${API_BASE}/api/v1/machines/${encodeURIComponent(machineId)}/stream`, {
+          headers: authHeaders({ Accept: "text/event-stream" }),
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body) throw new Error(`Telemetry stream failed (${response.status})`);
+        onStatus(true);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() ?? "";
+          for (const frame of frames) {
+            const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trim()).join("\n");
+            if (data) {
+              try { onEvent(JSON.parse(data) as Telemetry); } catch { /* Ignore malformed stream frames. */ }
+            }
           }
         }
+      } catch {
+        if (controller.signal.aborted) break;
       }
-      if (!controller.signal.aborted) onStatus(false);
-    } catch {
-      if (!controller.signal.aborted) onStatus(false);
+      if (!controller.signal.aborted) {
+        onStatus(false);
+        await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      }
     }
   })();
   return () => controller.abort();
