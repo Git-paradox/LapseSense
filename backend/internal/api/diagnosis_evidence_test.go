@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Git-paradox/LapseSense/backend/internal/storage"
+	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
 
 type evidenceFakeStore struct {
@@ -35,12 +36,7 @@ func TestGetAlertEvidenceReturnsGroundedContext(t *testing.T) {
 			Telemetry: []storage.EvidenceTelemetry{{
 				EventID: "018f3e2a-7b4c-7d91-8e6f-1234567890cd",
 				MachineID: "MOTOR-001", Timestamp: start,
-				Sensors: struct {
-					TemperatureC float64 `json:"temperature_c"`
-					VibrationMMS float64 `json:"vibration_mm_s"`
-					RPM float64 `json:"rpm"`
-					LoadPercent float64 `json:"load_percent"`
-				}{TemperatureC: 61, VibrationMMS: 3.2, RPM: 1400, LoadPercent: 72},
+				Sensors: telemetry.SensorReadings{TemperatureC: 61, VibrationMMS: 3.2, RPM: 1400, LoadPercent: 72},
 			}},
 		},
 	}
