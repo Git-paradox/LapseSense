@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -25,7 +26,7 @@ class PredictionWorkerError(RuntimeError):
 
 
 def _request_json(api_url: str, path: str, *, params: dict[str, str] | None = None,
-                  payload: dict[str, Any] | None = None, timeout: float = 15.0) -> dict[str, Any]:
+                  payload: dict[str, Any] | None = None, timeout: float = 15.0,\n                  api_key: str | None = None) -> dict[str, Any]:
     url = api_url.rstrip("/") + path
     if params:
         url += "?" + urlencode(params)
@@ -34,7 +35,7 @@ def _request_json(api_url: str, path: str, *, params: dict[str, str] | None = No
         url,
         data=data,
         headers={"Accept": "application/json",
-                 **({"Content-Type": "application/json"} if data else {})},
+                 **({"Content-Type": "application/json"} if data else {}),\n                 **({"Authorization": f"Bearer {api_key}"} if api_key else {})},
         method="POST" if data is not None else "GET",
     )
     try:
@@ -67,7 +68,7 @@ def fetch_persisted_feature_rows(api_url: str, lookback_hours: float = 168.0,
     page = 1
     while True:
         result = _request_json(api_url, "/api/v1/machines",
-                               params={"search": machine_id, "page": str(page), "limit": "200"})
+                               params={"search": machine_id, "page": str(page), "limit": "200"}, api_key=api_key)
         data, meta = result.get("data"), result.get("meta", {})
         if not isinstance(data, list) or not isinstance(meta, dict):
             raise PredictionWorkerError("machine API response is missing data or pagination metadata")
@@ -195,9 +196,9 @@ def build_prediction_payload(scored_row: dict[str, object], threshold: float,
 
 def run_prediction_worker(api_url: str, *, lookback_hours: float = 168.0,
                           machine_id: str = "", seed: int = 42,
-                          model_choice: str = "both") -> dict[str, object]:
+                          model_choice: str = "both", api_key: str | None = None) -> dict[str, object]:
     """Train, validate, score held-out runs, and idempotently post predictions."""
-    rows = fetch_persisted_feature_rows(api_url, lookback_hours, machine_id)
+    rows = fetch_persisted_feature_rows(api_url, lookback_hours, machine_id, api_key=api_key)
     splits = split_by_run(rows, seed=seed)
     _require_both_labels(splits["validation"], "validation")
     _require_both_labels(splits["test"], "test")
@@ -233,7 +234,7 @@ def run_prediction_worker(api_url: str, *, lookback_hours: float = 168.0,
         for item in test:
             payload = build_prediction_payload(item, threshold, model_name,
                                                str(metadata["model_version"]), metadata)
-            response = _request_json(api_url, "/api/v1/predictions", payload=payload)
+            response = _request_json(api_url, "/api/v1/predictions", payload=payload, api_key=api_key)
             result = response.get("data", {})
             if not isinstance(result, dict):
                 raise PredictionWorkerError("prediction API response is missing data")
@@ -259,7 +260,7 @@ def main() -> None:
     args = parser.parse_args()
     summary = run_prediction_worker(args.api_url, lookback_hours=args.lookback_hours,
                                     machine_id=args.machine_id, seed=args.seed,
-                                    model_choice=args.model)
+                                    model_choice=args.model, api_key=api_key)
     print(json.dumps(summary, indent=2, sort_keys=True))
 
 
