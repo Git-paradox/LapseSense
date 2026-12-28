@@ -8,7 +8,6 @@ import (
 	"math"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -57,26 +56,34 @@ func (handler *Handler) createPrediction(w http.ResponseWriter, r *http.Request)
 
 func (handler *Handler) listAlerts(w http.ResponseWriter, r *http.Request) {
 	machineID := strings.TrimSpace(r.URL.Query().Get("machine_id"))
-	limit := 100
-	if value := r.URL.Query().Get("limit"); value != "" {
-		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 || parsed > 200 {
-			writeError(w, http.StatusBadRequest, "limit_must_be_between_1_and_200")
-			return
-		}
-		limit = parsed
+	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	severity := strings.TrimSpace(r.URL.Query().Get("severity"))
+	switch status {
+	case "", "active", "open", "acknowledged", "resolved":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_alert_status")
+		return
+	}
+	switch severity {
+	case "", "low", "medium", "high":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_alert_severity")
+		return
+	}
+	limit, offset, ok := parsePagination(w, r, 100, 200)
+	if !ok {
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	alerts, err := handler.store.ListAlerts(ctx, machineID, limit)
+	alerts, total, err := handler.store.ListAlerts(ctx, machineID, status, severity, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "alert_query_failed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"data": alerts,
-		"meta": map[string]any{"count": len(alerts), "limit": limit, "order": "predicted_at_desc"},
-	})
+	meta := paginationMeta(limit, offset, total)
+	meta["count"] = len(alerts)
+	writeJSON(w, http.StatusOK, map[string]any{"data": alerts, "meta": meta})
 }
 
 func validatePrediction(prediction storage.Prediction) error {

@@ -83,7 +83,7 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 		t.Fatalf("stored rows = %d, want 1", count)
 	}
 
-	machines, err := store.ListMachines(ctx)
+	machines, machineTotal, err := store.ListMachines(ctx, "storage-test", 50, 0)
 	if err != nil {
 		t.Fatalf("ListMachines() error = %v", err)
 	}
@@ -96,15 +96,21 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 			}
 		}
 	}
+	if machineTotal < 1 {
+		t.Fatalf("machine total = %d, want at least 1", machineTotal)
+	}
 	if !foundMachine {
 		t.Fatalf("ListMachines() did not return %q", machineID)
 	}
 
 	from := event.Timestamp.Add(-time.Minute)
 	to := event.Timestamp.Add(time.Minute)
-	events, err := store.ListTelemetry(ctx, machineID, from, to, 10)
+	events, eventTotal, err := store.ListTelemetry(ctx, machineID, from, to, 10, 0)
 	if err != nil {
 		t.Fatalf("ListTelemetry() error = %v", err)
+	}
+	if eventTotal != 1 {
+		t.Fatalf("telemetry total = %d, want 1", eventTotal)
 	}
 	if len(events) != 1 || events[0].EventID != event.EventID {
 		t.Fatalf("ListTelemetry() = %+v, want one event %q", events, event.EventID)
@@ -167,9 +173,12 @@ func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 	})
 
 	// The lower bound is inclusive and upper bound is exclusive.
-	events, err := store.ListTelemetry(ctx, machineID, base, base.Add(2*time.Minute), 10)
+	events, total, err := store.ListTelemetry(ctx, machineID, base, base.Add(2*time.Minute), 10, 0)
 	if err != nil {
 		t.Fatalf("ListTelemetry() error = %v", err)
+	}
+	if total != 2 {
+		t.Fatalf("range total = %d, want 2", total)
 	}
 	if len(events) != 2 {
 		t.Fatalf("range returned %d events, want 2", len(events))
@@ -178,17 +187,23 @@ func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 		t.Fatalf("events are not newest-first: sequences %d, %d", events[0].Sequence, events[1].Sequence)
 	}
 
-	limited, err := store.ListTelemetry(ctx, machineID, base.Add(-time.Minute), base.Add(3*time.Minute), 2)
+	limited, limitedTotal, err := store.ListTelemetry(ctx, machineID, base.Add(-time.Minute), base.Add(3*time.Minute), 2, 1)
 	if err != nil {
 		t.Fatalf("limited ListTelemetry() error = %v", err)
 	}
-	if len(limited) != 2 || limited[0].Sequence != 4 || limited[1].Sequence != 3 {
+	if limitedTotal != 4 {
+		t.Fatalf("limited total = %d, want 4", limitedTotal)
+	}
+	if len(limited) != 2 || limited[0].Sequence != 3 || limited[1].Sequence != 2 {
 		t.Fatalf("limited result = %+v, want newest sequences 4 and 3", limited)
 	}
 
-	empty, err := store.ListTelemetry(ctx, machineID+"-missing", base.Add(-time.Hour), base.Add(time.Hour), 10)
+	empty, emptyTotal, err := store.ListTelemetry(ctx, machineID+"-missing", base.Add(-time.Hour), base.Add(time.Hour), 10, 0)
 	if err != nil {
 		t.Fatalf("empty ListTelemetry() error = %v", err)
+	}
+	if emptyTotal != 0 {
+		t.Fatalf("empty total = %d, want 0", emptyTotal)
 	}
 	if len(empty) != 0 {
 		t.Fatalf("unknown machine returned %d events, want 0", len(empty))

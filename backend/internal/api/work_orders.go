@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -18,7 +17,7 @@ import (
 
 type workOrderStore interface {
 	CreateWorkOrder(ctx context.Context, item storage.WorkOrder) (storage.WorkOrder, bool, bool, error)
-	ListWorkOrders(ctx context.Context, machineID, status string, limit int) ([]storage.WorkOrder, error)
+	ListWorkOrders(ctx context.Context, machineID, status, priority string, limit, offset int) ([]storage.WorkOrder, int, error)
 	UpdateWorkOrder(ctx context.Context, id, status, assignedTo string) (storage.WorkOrder, bool, error)
 }
 
@@ -136,20 +135,22 @@ func (handler *Handler) createWorkOrder(w http.ResponseWriter, r *http.Request) 
 func (handler *Handler) listWorkOrders(w http.ResponseWriter, r *http.Request) {
 	machineID := strings.TrimSpace(r.URL.Query().Get("machine_id"))
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	priority := strings.TrimSpace(r.URL.Query().Get("priority"))
 	switch status {
 	case "", "open", "in_progress", "completed", "cancelled":
 	default:
 		writeError(w, http.StatusBadRequest, "invalid_work_order_status")
 		return
 	}
-	limit := 100
-	if value := r.URL.Query().Get("limit"); value != "" {
-		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 || parsed > 200 {
-			writeError(w, http.StatusBadRequest, "limit_must_be_between_1_and_200")
-			return
-		}
-		limit = parsed
+	switch priority {
+	case "", "low", "normal", "high":
+	default:
+		writeError(w, http.StatusBadRequest, "invalid_work_order_priority")
+		return
+	}
+	limit, offset, ok := parsePagination(w, r, 100, 200)
+	if !ok {
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -158,12 +159,14 @@ func (handler *Handler) listWorkOrders(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotImplemented, "work_order_storage_unavailable")
 		return
 	}
-	items, err := orders.ListWorkOrders(ctx, machineID, status, limit)
+	items, total, err := orders.ListWorkOrders(ctx, machineID, status, priority, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "work_order_query_failed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": items, "meta": map[string]any{"count": len(items), "limit": limit}})
+	meta := paginationMeta(limit, offset, total)
+	meta["count"] = len(items)
+	writeJSON(w, http.StatusOK, map[string]any{"data": items, "meta": meta})
 }
 
 func (handler *Handler) updateWorkOrder(w http.ResponseWriter, r *http.Request) {

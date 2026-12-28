@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Git-paradox/LapseSense/backend/internal/storage"
@@ -12,10 +13,10 @@ import (
 
 type store interface {
 	Ping(ctx context.Context) error
-	ListMachines(ctx context.Context) ([]storage.MachineSummary, error)
-	ListTelemetry(ctx context.Context, machineID string, from, to time.Time, limit int) ([]storage.TelemetryRecord, error)
+	ListMachines(ctx context.Context, search string, limit, offset int) ([]storage.MachineSummary, int, error)
+	ListTelemetry(ctx context.Context, machineID string, from, to time.Time, limit, offset int) ([]storage.TelemetryRecord, int, error)
 	SavePrediction(ctx context.Context, prediction storage.Prediction) (bool, error)
-	ListAlerts(ctx context.Context, machineID string, limit int) ([]storage.AlertSummary, error)
+	ListAlerts(ctx context.Context, machineID, status, severity string, limit, offset int) ([]storage.AlertSummary, int, error)
 	UpdateAlert(ctx context.Context, predictionID, status, assignedTo string) (storage.AlertSummary, bool, error)
 }
 
@@ -90,12 +91,17 @@ func (handler *Handler) ready(w http.ResponseWriter, r *http.Request) {
 func (handler *Handler) listMachines(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	machines, err := handler.store.ListMachines(ctx)
+	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	limit, offset, ok := parsePagination(w, r, 50, 200)
+	if !ok {
+		return
+	}
+	machines, total, err := handler.store.ListMachines(ctx, search, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "query_failed")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"data": machines})
+	writeJSON(w, http.StatusOK, map[string]any{"data": machines, "meta": paginationMeta(limit, offset, total)})
 }
 
 func (handler *Handler) listTelemetry(w http.ResponseWriter, r *http.Request) {
@@ -129,19 +135,14 @@ func (handler *Handler) listTelemetry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit := 100
-	if value := r.URL.Query().Get("limit"); value != "" {
-		parsed, err := strconv.Atoi(value)
-		if err != nil || parsed < 1 || parsed > 500 {
-			writeError(w, http.StatusBadRequest, "limit_must_be_between_1_and_500")
-			return
-		}
-		limit = parsed
+	limit, offset, ok := parsePagination(w, r, 100, 500)
+	if !ok {
+		return
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	events, err := handler.store.ListTelemetry(ctx, machineID, from, to, limit)
+	events, total, err := handler.store.ListTelemetry(ctx, machineID, from, to, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "query_failed")
 		return
@@ -149,13 +150,50 @@ func (handler *Handler) listTelemetry(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data": events,
 		"meta": map[string]any{
-			"from":  from,
-			"to":    to,
-			"limit": limit,
-			"count": len(events),
-			"order": "event_timestamp_desc",
+			"from":        from,
+			"to":          to,
+			"limit":       limit,
+			"offset":      offset,
+			"page":        offset/limit + 1,
+			"total":       total,
+			"total_pages": totalPages(total, limit),
+			"count":       len(events),
+			"order":       "event_timestamp_desc",
 		},
 	})
+}
+
+func parsePagination(w http.ResponseWriter, r *http.Request, defaultLimit, maxLimit int) (int, int, bool) {
+	limit := defaultLimit
+	if value := r.URL.Query().Get("limit"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > maxLimit {
+			writeError(w, http.StatusBadRequest, "limit_must_be_between_1_and_"+strconv.Itoa(maxLimit))
+			return 0, 0, false
+		}
+		limit = parsed
+	}
+	page := 1
+	if value := r.URL.Query().Get("page"); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 1000000 {
+			writeError(w, http.StatusBadRequest, "page_must_be_between_1_and_1000000")
+			return 0, 0, false
+		}
+		page = parsed
+	}
+	return limit, (page - 1) * limit, true
+}
+
+func totalPages(total, limit int) int {
+	if total == 0 {
+		return 0
+	}
+	return (total + limit - 1) / limit
+}
+
+func paginationMeta(limit, offset, total int) map[string]any {
+	return map[string]any{"count": min(limit, max(0, total-offset)), "limit": limit, "offset": offset, "page": offset/limit + 1, "total": total, "total_pages": totalPages(total, limit)}
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

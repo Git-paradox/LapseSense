@@ -23,6 +23,10 @@ type fakeStore struct {
 	gotFrom        time.Time
 	gotTo          time.Time
 	gotLimit       int
+	gotOffset      int
+	gotSearch      string
+	gotStatus      string
+	gotSeverity    string
 	updatedAlert   storage.AlertSummary
 	updateFound    bool
 	updateID       string
@@ -32,16 +36,17 @@ type fakeStore struct {
 
 func (fake *fakeStore) Ping(context.Context) error { return fake.pingErr }
 
-func (fake *fakeStore) ListMachines(context.Context) ([]storage.MachineSummary, error) {
-	return fake.machines, nil
+func (fake *fakeStore) ListMachines(_ context.Context, search string, limit, offset int) ([]storage.MachineSummary, int, error) {
+	fake.gotSearch, fake.gotLimit, fake.gotOffset = search, limit, offset
+	return fake.machines, len(fake.machines), nil
 }
 
-func (fake *fakeStore) ListTelemetry(_ context.Context, machineID string, from, to time.Time, limit int) ([]storage.TelemetryRecord, error) {
+func (fake *fakeStore) ListTelemetry(_ context.Context, machineID string, from, to time.Time, limit, offset int) ([]storage.TelemetryRecord, int, error) {
 	fake.gotID = machineID
 	fake.gotFrom = from
 	fake.gotTo = to
-	fake.gotLimit = limit
-	return fake.events, nil
+	fake.gotLimit, fake.gotOffset = limit, offset
+	return fake.events, len(fake.events), nil
 }
 
 func (fake *fakeStore) SavePrediction(_ context.Context, prediction storage.Prediction) (bool, error) {
@@ -49,10 +54,10 @@ func (fake *fakeStore) SavePrediction(_ context.Context, prediction storage.Pred
 	return fake.inserted, nil
 }
 
-func (fake *fakeStore) ListAlerts(_ context.Context, machineID string, limit int) ([]storage.AlertSummary, error) {
-	fake.gotID = machineID
-	fake.gotLimit = limit
-	return fake.alerts, nil
+func (fake *fakeStore) ListAlerts(_ context.Context, machineID, status, severity string, limit, offset int) ([]storage.AlertSummary, int, error) {
+	fake.gotID, fake.gotStatus, fake.gotSeverity = machineID, status, severity
+	fake.gotLimit, fake.gotOffset = limit, offset
+	return fake.alerts, len(fake.alerts), nil
 }
 
 func (fake *fakeStore) UpdateAlert(_ context.Context, predictionID, status, assignedTo string) (storage.AlertSummary, bool, error) {
@@ -88,10 +93,13 @@ func TestListMachines(t *testing.T) {
 	database := &fakeStore{machines: []storage.MachineSummary{{MachineID: "MACHINE-001", EventCount: 12}}}
 	handler := NewHandler(database)
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/machines", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/machines?search=MOTOR&page=2&limit=10", nil))
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if database.gotSearch != "MOTOR" || database.gotLimit != 10 || database.gotOffset != 10 {
+		t.Fatalf("machine query params = search %q limit %d offset %d", database.gotSearch, database.gotLimit, database.gotOffset)
 	}
 	if !strings.Contains(response.Body.String(), "MACHINE-001") {
 		t.Fatalf("response does not contain machine: %s", response.Body.String())
@@ -110,6 +118,7 @@ func TestListTelemetryValidatesQuery(t *testing.T) {
 		{"invalid to", "/api/v1/machines/MACHINE-001/telemetry?to=not-a-time"},
 		{"invalid limit", "/api/v1/machines/MACHINE-001/telemetry?limit=0"},
 		{"limit too high", "/api/v1/machines/MACHINE-001/telemetry?limit=501"},
+		{"invalid page", "/api/v1/machines/MACHINE-001/telemetry?page=0"},
 		{"reversed range", "/api/v1/machines/MACHINE-001/telemetry?from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z"},
 	}
 	for _, test := range tests {
@@ -126,14 +135,14 @@ func TestListTelemetryValidatesQuery(t *testing.T) {
 func TestListTelemetryPassesFiltersToStore(t *testing.T) {
 	database := &fakeStore{}
 	handler := NewHandler(database)
-	path := "/api/v1/machines/MACHINE-009/telemetry?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&limit=25"
+	path := "/api/v1/machines/MACHINE-009/telemetry?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z&limit=25&page=2"
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body=%s", response.Code, http.StatusOK, response.Body.String())
 	}
-	if database.gotID != "MACHINE-009" || database.gotLimit != 25 {
+	if database.gotID != "MACHINE-009" || database.gotLimit != 25 || database.gotOffset != 25 {
 		t.Fatalf("store filters = machine %q limit %d", database.gotID, database.gotLimit)
 	}
 	if !database.gotFrom.Equal(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)) {
@@ -194,11 +203,11 @@ func TestListAlertsPassesFilters(t *testing.T) {
 	database := &fakeStore{alerts: []storage.AlertSummary{{MachineID: "MACHINE-001", Severity: "high"}}}
 	handler := NewHandler(database)
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/alerts?machine_id=MACHINE-001&limit=25", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/alerts?machine_id=MACHINE-001&status=open&severity=high&limit=25&page=3", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", response.Code)
 	}
-	if database.gotID != "MACHINE-001" || database.gotLimit != 25 {
+	if database.gotID != "MACHINE-001" || database.gotStatus != "open" || database.gotSeverity != "high" || database.gotLimit != 25 || database.gotOffset != 50 {
 		t.Fatalf("filters = machine %q limit %d", database.gotID, database.gotLimit)
 	}
 }

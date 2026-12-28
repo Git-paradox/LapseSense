@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE, getAlerts, getMachines, getTelemetry, subscribeTelemetry, updateAlert, createWorkOrder as createWorkOrderRequest, getWorkOrders, updateWorkOrder as updateWorkOrderRequest, type Alert, type Machine, type Telemetry, type WorkOrder } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import { API_BASE, getAlertsPage, getMachinesPage, getTelemetry, subscribeTelemetry, updateAlert, createWorkOrder as createWorkOrderRequest, getWorkOrdersPage, updateWorkOrder as updateWorkOrderRequest, type Alert, type Machine, type Telemetry, type WorkOrder, type PageMeta } from "./api";
 
 function formatTime(value: string): string {
   if (!value || value.startsWith("0001-")) return "No events yet";
@@ -56,6 +56,8 @@ function SensorTrendGrid({ events }: { events: Telemetry[] }) {
 
 export default function App() {
   const [machines, setMachines] = useState<Machine[]>([]);
+  const [machinePage, setMachinePage] = useState(1);
+  const [machineMeta, setMachineMeta] = useState<PageMeta>({ count: 0, limit: 50, offset: 0, page: 1, total: 0, total_pages: 0 });
   const [selectedId, setSelectedId] = useState("");
   const [events, setEvents] = useState<Telemetry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +69,8 @@ export default function App() {
   const [streamConnected, setStreamConnected] = useState(false);
   const [view, setView] = useState<"factory" | "alerts">("factory");
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [alertPage, setAlertPage] = useState(1);
+  const [alertMeta, setAlertMeta] = useState<PageMeta>({ count: 0, limit: 100, offset: 0, page: 1, total: 0, total_pages: 0 });
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [workOrderAssigneeDrafts, setWorkOrderAssigneeDrafts] = useState<Record<string, string>>({});
   const [savingWorkOrder, setSavingWorkOrder] = useState("");
@@ -81,10 +85,11 @@ export default function App() {
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
       setError("");
-      const data = await getMachines(signal);
-      setMachines(data);
-      setSelectedId((current) => current && data.some((machine) => machine.machine_id === current)
-        ? current : data[0]?.machine_id ?? "");
+      const result = await getMachinesPage(query, machinePage, 50, signal);
+      setMachines(result.data);
+      setMachineMeta(result.meta);
+      setSelectedId((current) => current && result.data.some((machine) => machine.machine_id === current)
+        ? current : result.data[0]?.machine_id ?? "");
     } catch (cause) {
       if (!(cause instanceof DOMException && cause.name === "AbortError")) {
         setError(cause instanceof Error ? cause.message : "Unable to load machines.");
@@ -92,7 +97,7 @@ export default function App() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [query, machinePage]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -141,11 +146,12 @@ export default function App() {
         setAlertsError("");
         setAlertsLoading(true);
         const [nextAlerts, nextOrders] = await Promise.all([
-          getAlerts(alertMachineFilter, 200, controller.signal),
-          getWorkOrders(alertMachineFilter, "", 200, controller.signal),
+          getAlertsPage(alertMachineFilter, alertStatusFilter === "all" ? "" : alertStatusFilter, severityFilter === "all" ? "" : severityFilter, alertPage, 100, controller.signal),
+          getWorkOrdersPage(alertMachineFilter, "", "", 1, 200, controller.signal),
         ]);
-        setAlerts(nextAlerts);
-        setWorkOrders(nextOrders);
+        setAlerts(nextAlerts.data);
+        setAlertMeta(nextAlerts.meta);
+        setWorkOrders(nextOrders.data);
       } catch (cause) {
         if (!(cause instanceof DOMException && cause.name === "AbortError")) {
           setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts.");
@@ -157,16 +163,13 @@ export default function App() {
     void loadAlerts();
     const timer = window.setInterval(() => void loadAlerts(), 30000);
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [view, alertMachineFilter]);
+  }, [view, alertMachineFilter, alertStatusFilter, severityFilter, alertPage]);
 
   const selected = machines.find((machine) => machine.machine_id === selectedId);
   const latest = events[0];
-  const filtered = useMemo(() => machines.filter((machine) =>
-    machine.machine_id.toLowerCase().includes(query.toLowerCase())), [machines, query]);
+  const filtered = machines;
   const faultCount = events.filter((event) => Boolean(event.fault)).length;
-  const visibleAlerts = alerts.filter((alert) =>
-    (severityFilter === "all" || alert.severity === severityFilter) &&
-    (alertStatusFilter === "all" || (alertStatusFilter === "active" ? alert.status !== "resolved" : alert.status === alertStatusFilter)));
+  const visibleAlerts = alerts;
 
   const saveAlert = async (alert: Alert, status: Alert["status"]) => {
     setSavingAlert(alert.prediction_id);
@@ -231,16 +234,16 @@ export default function App() {
 
         {view === "alerts" ? (
           <section className="panel alerts-panel">
-            <div className="panel-heading"><div><span className="eyebrow">MODEL OUTPUTS</span><h2>Anomaly alerts</h2></div><span className="count-pill">{alerts.length} ALERTS · AUTO-REFRESH 30S</span></div>
+            <div className="panel-heading"><div><span className="eyebrow">MODEL OUTPUTS</span><h2>Anomaly alerts</h2></div><span className="count-pill">{alertMeta.total} ALERTS · AUTO-REFRESH 30S</span></div>
             <p className="alerts-intro">Only model predictions marked anomalous by the producer appear here. Track acknowledgement, ownership and resolution separately from simulator fault labels.</p>
             <div className="alert-filters">
-              <label>Machine <select value={alertMachineFilter} onChange={(event) => setAlertMachineFilter(event.target.value)}><option value="">All machines</option>{machines.map((machine) => <option key={machine.machine_id} value={machine.machine_id}>{machine.machine_id}</option>)}</select></label>
-              <label>Severity <select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}><option value="all">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
-              <label>Status <select value={alertStatusFilter} onChange={(event) => setAlertStatusFilter(event.target.value)}><option value="active">Active alerts</option><option value="all">All statuses</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option></select></label>
-              <button className="range-button" onClick={() => void getAlerts(alertMachineFilter, 200).then(setAlerts).catch((cause: unknown) => setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts."))}>Refresh now</button>
+              <label>Machine <select value={alertMachineFilter} onChange={(event) => { setAlertMachineFilter(event.target.value); setAlertPage(1); }}><option value="">All machines</option>{machines.map((machine) => <option key={machine.machine_id} value={machine.machine_id}>{machine.machine_id}</option>)}</select></label>
+              <label>Severity <select value={severityFilter} onChange={(event) => { setSeverityFilter(event.target.value); setAlertPage(1); }}><option value="all">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+              <label>Status <select value={alertStatusFilter} onChange={(event) => { setAlertStatusFilter(event.target.value); setAlertPage(1); }}><option value="active">Active alerts</option><option value="all">All statuses</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option></select></label>
+              <button className="range-button" onClick={() => void getAlertsPage(alertMachineFilter, alertStatusFilter === "all" ? "" : alertStatusFilter, severityFilter === "all" ? "" : severityFilter, alertPage, 100).then((result) => { setAlerts(result.data); setAlertMeta(result.meta); }).catch((cause: unknown) => setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts."))}>Refresh now</button>
             </div>
             {alertsError && <div className="alert error" role="alert">{alertsError}</div>}
-            {alertsLoading && alerts.length === 0 ? <div className="empty-state">Loading model alerts…</div> : visibleAlerts.length === 0 ? <div className="empty-state">{alerts.length === 0 ? "No model-generated anomaly alerts have been stored yet." : "No alerts match this severity filter."}</div> : (
+            {alertsLoading && alerts.length === 0 ? <div className="empty-state">Loading model alerts…</div> : visibleAlerts.length === 0 ? <div className="empty-state">No model-generated anomaly alerts match these filters.</div> : (
               <div className="alert-list">{visibleAlerts.map((alert) => <article className="alert-card" key={alert.prediction_id}>
                 <div className="alert-card-top"><div><span className="eyebrow">{alert.machine_id} · {alert.model_name} v{alert.model_version}</span><h3>{alert.top_feature ? alert.top_feature.replaceAll("_", " ") : "Anomalous model prediction"}</h3></div><span className={`severity-pill severity-${alert.severity}`}>{alert.severity.toUpperCase()}</span></div>
                 <div className="alert-metrics"><span>Score <strong>{alert.anomaly_score.toFixed(4)}</strong></span><span>Threshold <strong>{alert.threshold.toFixed(4)}</strong></span><span>Top contribution <strong>{alert.top_feature_contribution === null ? "—" : alert.top_feature_contribution.toFixed(4)}</strong></span></div>
@@ -262,6 +265,7 @@ export default function App() {
                 {!workOrders.some((item) => item.prediction_id === alert.prediction_id) && <div className="create-work-order-row"><span>Turn this alert into a trackable maintenance task.</span><button className="range-button" disabled={savingWorkOrder === alert.prediction_id} onClick={() => void createOrder(alert)}>{savingWorkOrder === alert.prediction_id ? "Creating…" : "Create work order"}</button></div>}
               </article>)}</div>
             )}
+            <div className="pagination-controls"><span>Page {alertMeta.page} of {Math.max(1, alertMeta.total_pages)} · {alertMeta.total} results</span><div><button className="range-button" disabled={alertPage <= 1} onClick={() => setAlertPage((page) => page - 1)}>Previous</button><button className="range-button" disabled={alertPage >= alertMeta.total_pages} onClick={() => setAlertPage((page) => page + 1)}>Next</button></div></div>
             <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Assignment is a free-text operator label; maintenance work orders are linked one-to-one with anomaly alerts. Authentication and audit history are not implemented.</p>
           </section>
         ) : (
@@ -280,13 +284,14 @@ export default function App() {
 
             <section className="content-grid">
               <div className="panel machine-panel">
-                <div className="panel-heading"><div><span className="eyebrow">ASSETS</span><h2>Machine registry</h2></div><span className="count-pill">{filtered.length} MACHINES</span></div>
-                <input className="search-input" aria-label="Filter machines" placeholder="Search machine ID…" value={query} onChange={(event) => setQuery(event.target.value)} />
+                <div className="panel-heading"><div><span className="eyebrow">ASSETS</span><h2>Machine registry</h2></div><span className="count-pill">{machineMeta.total} MACHINES</span></div>
+                <input className="search-input" aria-label="Filter machines" placeholder="Search machine ID…" value={query} onChange={(event) => { setQuery(event.target.value); setMachinePage(1); }} />
                 {filtered.length === 0 ? <div className="empty-state">No machines match this search.</div> : <div className="machine-list">
                   {filtered.map((machine) => <button key={machine.machine_id} className={machine.machine_id === selectedId ? "machine-row selected" : "machine-row"} onClick={() => setSelectedId(machine.machine_id)}>
                     <span className="machine-icon">M</span><span className="machine-info"><strong>{machine.machine_id}</strong><small>Last seen {formatTime(machine.last_seen_at)}</small></span><span className="event-count">{machine.event_count.toLocaleString()} <small>events</small></span><span className="chevron">›</span>
                   </button>)}
                 </div>}
+                <div className="pagination-controls"><span>Page {machineMeta.page} of {Math.max(1, machineMeta.total_pages)} · {machineMeta.total} machines</span><div><button className="range-button" disabled={machinePage <= 1} onClick={() => setMachinePage((page) => page - 1)}>Previous</button><button className="range-button" disabled={machinePage >= machineMeta.total_pages} onClick={() => setMachinePage((page) => page + 1)}>Next</button></div></div>
               </div>
 
               <div className="panel detail-panel">

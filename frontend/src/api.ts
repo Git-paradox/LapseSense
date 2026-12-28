@@ -59,6 +59,8 @@ export type WorkOrder = {
 };
 
 type ListResponse<T> = { data: T[] };
+export type PageMeta = { count: number; limit: number; offset: number; page: number; total: number; total_pages: number };
+export type PageResponse<T> = { data: T[]; meta: PageMeta };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 
@@ -70,9 +72,20 @@ async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export async function getMachinesPage(search = "", page = 1, limit = 50, signal?: AbortSignal): Promise<PageResponse<Machine>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (search) params.set("search", search);
+  return request<PageResponse<Machine>>("/api/v1/machines?" + params, signal);
+}
+
 export async function getMachines(signal?: AbortSignal): Promise<Machine[]> {
   const result = await request<ListResponse<Machine>>("/api/v1/machines", signal);
   return result.data;
+}
+
+export async function getTelemetryPage(machineId: string, from: string, to: string, page = 1, limit = 500, signal?: AbortSignal): Promise<PageResponse<Telemetry>> {
+  const params = new URLSearchParams({ from, to, page: String(page), limit: String(limit) });
+  return request<PageResponse<Telemetry>>("/api/v1/machines/" + encodeURIComponent(machineId) + "/telemetry?" + params, signal);
 }
 
 export async function getTelemetry(
@@ -99,12 +112,28 @@ export async function updateAlert(predictionId: string, status: Alert["status"],
   return result.data;
 }
 
+export async function getAlertsPage(machineId = "", status = "", severity = "", page = 1, limit = 100, signal?: AbortSignal): Promise<PageResponse<Alert>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (machineId) params.set("machine_id", machineId);
+  if (status) params.set("status", status);
+  if (severity) params.set("severity", severity);
+  return request<PageResponse<Alert>>("/api/v1/alerts?" + params, signal);
+}
+
 export async function getAlerts(machineId = "", limit = 100, signal?: AbortSignal): Promise<Alert[]> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (machineId) params.set("machine_id", machineId);
   return (await request<ListResponse<Alert>>(`/api/v1/alerts?${params}`, signal)).data;
 }
 
+
+export async function getWorkOrdersPage(machineId = "", status = "", priority = "", page = 1, limit = 100, signal?: AbortSignal): Promise<PageResponse<WorkOrder>> {
+  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (machineId) params.set("machine_id", machineId);
+  if (status) params.set("status", status);
+  if (priority) params.set("priority", priority);
+  return request<PageResponse<WorkOrder>>("/api/v1/work-orders?" + params, signal);
+}
 
 export async function getWorkOrders(machineId = "", status = "", limit = 200, signal?: AbortSignal): Promise<WorkOrder[]> {
   const params = new URLSearchParams({ limit: String(limit) });

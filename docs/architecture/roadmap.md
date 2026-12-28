@@ -68,7 +68,7 @@ Goal: build a coherent monitoring experience.
 - [x] Add a read-only dashboard alert inbox with machine/severity filters and model score context.
 - [x] Add durable alert acknowledgement, assignment, resolution, and reopen controls.
 - [x] Add durable maintenance work orders linked one-to-one to anomaly alerts, with priority, technician assignment, and lifecycle tracking.
-- [ ] Add server-side filters and pagination.
+- [x] Add PostgreSQL-backed machine search, telemetry/alert/work-order filters, and bounded offset pagination with total counts and dashboard page controls.
 Exit: user can monitor a running factory, inspect history, and track an alert.
 
 ## Phase 6 — AI maintenance assistant
