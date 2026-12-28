@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 import time
 
 from .machine import VirtualMachine
@@ -23,6 +24,21 @@ def build_parser():
     )
     parser.add_argument("--interval", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument(
+        "--transport",
+        choices=["stdout", "mqtt"],
+        default="stdout",
+        help="Where telemetry is sent (default: stdout)",
+    )
+    parser.add_argument("--broker-host", default="127.0.0.1")
+    parser.add_argument("--broker-port", type=int, default=1883)
+    parser.add_argument(
+        "--topic",
+        default="lapsesense/machines/telemetry",
+        help="MQTT topic used when --transport mqtt",
+    )
+    parser.add_argument("--client-id", default="lapsesense-simulator")
+    parser.add_argument("--qos", type=int, choices=[0, 1, 2], default=1)
     return parser
 
 
@@ -34,6 +50,8 @@ def main():
         parser.error("--count must be non-negative")
     if args.interval <= 0:
         parser.error("--interval must be positive")
+    if not 1 <= args.broker_port <= 65535:
+        parser.error("--broker-port must be between 1 and 65535")
 
     machine = VirtualMachine(
         machine_id=args.machine_id,
@@ -41,16 +59,48 @@ def main():
         seed=args.seed,
     )
 
+    publisher = None
+    if args.transport == "mqtt":
+        from .publisher import MQTTTelemetryPublisher
+
+        try:
+            publisher = MQTTTelemetryPublisher(
+                host=args.broker_host,
+                port=args.broker_port,
+                topic=args.topic,
+                client_id=args.client_id,
+                qos=args.qos,
+            )
+        except Exception as exc:
+            print(f"Could not connect to MQTT broker: {exc}", file=sys.stderr)
+            return 1
+
     generated = 0
     try:
         while args.count == 0 or generated < args.count:
-            print(json.dumps(machine.update()), flush=True)
+            reading = machine.update()
+
+            if publisher is None:
+                print(json.dumps(reading), flush=True)
+            else:
+                publisher.publish(reading)
+                print(
+                    f"Published {reading['machine_id']} "
+                    f"sequence={reading['sequence']} to {args.topic}",
+                    flush=True,
+                )
+
             generated += 1
             if args.count == 0 or generated < args.count:
                 time.sleep(args.interval)
     except KeyboardInterrupt:
         pass
+    finally:
+        if publisher is not None:
+            publisher.close()
+
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
