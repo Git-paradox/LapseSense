@@ -107,8 +107,8 @@ func (handler *Handler) listTelemetry(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data": events,
 		"meta": map[string]any{
-			"from": from,
-			"to": to,
+			"from":  from,
+			"to":    to,
 			"limit": limit,
 			"count": len(events),
 			"order": "event_timestamp_desc",
