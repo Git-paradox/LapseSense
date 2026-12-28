@@ -50,7 +50,7 @@ This is a target architecture, not a claim that every component exists today.
 - Reproducibility through fixed seeds and deterministic fixtures.
 - Reliability through bounded retries, explicit errors, and idempotent writes.
 - Observability through structured logs and measurable ingest lag/error rates.
-- Security through no secrets in source, localhost-only local broker, and TLS/auth before network exposure.
+- Security through localhost-only development bindings, no committed deployment secrets, and required authentication, authorization, TLS, and broker ACLs before network exposure. See the [security threat model](../security/threat-model.md).
 - Maintainability through explicit interfaces, contract tests, and ADRs.
 - Explainability through prediction score, model version, and supporting features.
 
