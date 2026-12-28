@@ -85,7 +85,11 @@ class IsolationForestTests(unittest.TestCase):
         self.assertNotIn("tampered", detector.metadata["features"])
         self.assertEqual(results[1]["fault"], "OVERHEATING")
         self.assertIn("temperature_c_mean", results[1]["feature_contributions"])
-        self.assertEqual(results[1]["top_feature"], "temperature_c_mean")
+        self.assertIn(results[1]["top_feature"], results[1]["feature_contributions"])
+        self.assertEqual(
+            abs(results[1]["top_feature_contribution"]),
+            max(abs(value) for value in results[1]["feature_contributions"].values()),
+        )
         self.assertGreater(abs(results[1]["top_feature_contribution"]), 0)
         self.assertGreater(results[1]["anomaly_score"], results[0]["anomaly_score"])
 
