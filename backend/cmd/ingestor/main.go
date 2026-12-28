@@ -71,7 +71,7 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream))),
+		Handler:           api.WithDashboardCORS(rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream)))),
 		ReadHeaderTimeout: 5 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
