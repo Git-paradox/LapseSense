@@ -12,6 +12,7 @@ class MachineProfile:
 
     machine_id: str
     fault: str = "normal"
+    operating_schedule: tuple[str, ...] = ("RUNNING",)
 
 
 class VirtualFactory:
@@ -30,6 +31,16 @@ class VirtualFactory:
         if len(machine_ids) != len(set(machine_ids)):
             raise ValueError("machine IDs in a virtual factory must be unique")
 
+        valid_states = VirtualMachine.OPERATING_STATES
+        for profile in configured:
+            if not profile.operating_schedule:
+                raise ValueError("operating schedules must not be empty")
+            invalid = set(profile.operating_schedule) - valid_states
+            if invalid:
+                raise ValueError(
+                    "unsupported operating states: " + ", ".join(sorted(invalid))
+                )
+
         self.machines = [
             VirtualMachine(
                 machine_id=profile.machine_id,
@@ -38,7 +49,16 @@ class VirtualFactory:
             )
             for index, profile in enumerate(configured)
         ]
+        self.profiles = configured
+        self.tick = 0
 
     def step(self) -> list[dict]:
-        """Generate one telemetry event from every configured machine."""
-        return [machine.update() for machine in self.machines]
+        """Generate one event per machine using its next scheduled state."""
+        events = []
+        for machine, profile in zip(self.machines, self.profiles):
+            state = profile.operating_schedule[
+                self.tick % len(profile.operating_schedule)
+            ]
+            events.append(machine.update(operating_state=state))
+        self.tick += 1
+        return events
