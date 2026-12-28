@@ -40,6 +40,22 @@ go run ./cmd/ingestor
 
 Copy the operator value into `frontend/.env.local` as `VITE_OPERATOR_API_KEY`. Keep the analytics value in the shell used to run the prediction worker. Never commit either value.
 
+## Run the containerized observability stack
+
+After applying the PostgreSQL migrations, generate local credentials in PowerShell and start the backend, Prometheus, and Grafana:
+
+```powershell
+$env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:GRAFANA_ADMIN_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))"
+docker compose up -d --build backend prometheus grafana
+docker compose ps
+```
+
+Open the API at http://127.0.0.1:8080, Prometheus at http://127.0.0.1:9090, and Grafana at http://127.0.0.1:3000. Sign in to Grafana as admin using the generated GRAFANA_ADMIN_PASSWORD. The provisioned LapseSense - Backend Overview dashboard shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health. Prometheus scrapes backend:8080 over the internal Compose network. All published ports are bound to host loopback.
+
+The dashboard uses the current process-local HTTP counters and cumulative duration. It does not show percentile latency, database timings, MQTT throughput, or distributed traces. Backend restarts reset its counters; Prometheus retains samples already scraped in its named volume. This stack is for local development and demonstration only.
+
 ## Configuration
 
 - `DATABASE_URL`: PostgreSQL connection string. Defaults to the local Compose database.
