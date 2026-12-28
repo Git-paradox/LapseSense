@@ -17,6 +17,9 @@ type store interface {
 	SavePrediction(ctx context.Context, prediction storage.Prediction) (bool, error)
 	ListAlerts(ctx context.Context, machineID string, limit int) ([]storage.AlertSummary, error)
 	UpdateAlert(ctx context.Context, predictionID, status, assignedTo string) (storage.AlertSummary, bool, error)
+	CreateWorkOrder(ctx context.Context, item storage.WorkOrder) (storage.WorkOrder, bool, bool, error)
+	ListWorkOrders(ctx context.Context, machineID, status string, limit int) ([]storage.WorkOrder, error)
+	UpdateWorkOrder(ctx context.Context, id, status, assignedTo string) (storage.WorkOrder, bool, error)
 }
 
 type Handler struct {
@@ -40,6 +43,9 @@ func NewHandler(database store, hubs ...*StreamHub) http.Handler {
 	mux.HandleFunc("POST /api/v1/predictions", handler.createPrediction)
 	mux.HandleFunc("GET /api/v1/alerts", handler.listAlerts)
 	mux.HandleFunc("PATCH /api/v1/alerts/{predictionID}", handler.updateAlert)
+	mux.HandleFunc("POST /api/v1/work-orders", handler.createWorkOrder)
+	mux.HandleFunc("GET /api/v1/work-orders", handler.listWorkOrders)
+	mux.HandleFunc("PATCH /api/v1/work-orders/{workOrderID}", handler.updateWorkOrder)
 	return withDashboardCORS(mux)
 }
 
