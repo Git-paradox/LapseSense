@@ -1,7 +1,8 @@
 package api
 
 import (
-	"context"\n\t"crypto/rand"
+	"context"
+	"crypto/rand"
 	"encoding/hex"
 	"fmt"
 	"net/http"
