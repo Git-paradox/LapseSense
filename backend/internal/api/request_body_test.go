@@ -32,7 +32,9 @@ func TestDecodeJSONBodyRejectsUnknownAndTrailingValues(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/example", strings.NewReader(test.body))
 			response := httptest.NewRecorder()
-			var target struct { Known bool }
+			var target struct {
+				Known bool
+			}
 			if decodeJSONBody(response, request, 1024, &target, "invalid_json", "multiple_json_values") {
 				t.Fatal("invalid body unexpectedly decoded")
 			}
