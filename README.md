@@ -125,13 +125,9 @@ The simulator can publish the same telemetry events to a local Mosquitto broker.
 From the repository root in PowerShell:
 
 ```powershell
+cd simulator
 python -m pip install -e ".[mqtt]"
-```
-
-If pip reports that the project root is not installable, install from the simulator directory instead:
-
-```powershell
-python -m pip install -e ".\\simulator[mqtt]"
+cd ..
 ```
 
 ### 2. Start Mosquitto
