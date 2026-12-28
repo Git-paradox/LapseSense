@@ -11,7 +11,15 @@ class VirtualMachine:
     VALID_FAULTS = {"normal", "bearing_wear", "overheating"}
     OPERATING_STATES = {"WARMING_UP", "RUNNING", "IDLE", "SHUTDOWN"}
 
-    def __init__(self, machine_id, fault="normal", seed=None, run_id=None):
+    def __init__(
+        self,
+        machine_id,
+        fault="normal",
+        seed=None,
+        run_id=None,
+        fault_start_tick=1,
+        fault_duration_ticks=None,
+    ):
         if not machine_id or not machine_id.strip():
             raise ValueError("machine_id must be a non-empty string")
         if fault not in self.VALID_FAULTS:
@@ -21,7 +29,14 @@ class VirtualMachine:
 
         self.machine_id = machine_id
         self.run_id = run_id or str(uuid.uuid4())
+        if fault_start_tick < 1:
+            raise ValueError("fault_start_tick must be at least 1")
+        if fault_duration_ticks is not None and fault_duration_ticks < 1:
+            raise ValueError("fault_duration_ticks must be at least 1")
+
         self.fault = fault
+        self.fault_start_tick = fault_start_tick
+        self.fault_duration_ticks = fault_duration_ticks
         self.random = random.Random(seed)
         self.temperature = 25.0
         self.vibration = 0.4
@@ -55,10 +70,16 @@ class VirtualMachine:
         self.rpm += self.random.gauss(0, 1.0 if operating_state != "SHUTDOWN" else 0.2)
         self.rpm = max(0.0, self.rpm)
 
-        if self.fault == "overheating":
+        fault_active = self.fault != "normal" and self.sequence >= self.fault_start_tick
+        if self.fault_duration_ticks is not None:
+            fault_active = fault_active and (
+                self.sequence < self.fault_start_tick + self.fault_duration_ticks
+            )
+
+        if fault_active and self.fault == "overheating":
             target_temperature += 18.0
             injected_fault = "OVERHEATING"
-        elif self.fault == "bearing_wear":
+        elif fault_active and self.fault == "bearing_wear":
             target_temperature += 3.0
             injected_fault = "BEARING_WEAR"
         else:
@@ -70,7 +91,7 @@ class VirtualMachine:
         vibration_target = 0.4 if operating_state == "SHUTDOWN" else 2.0
         self.vibration += (vibration_target - self.vibration) * 0.2
         self.vibration += self.random.gauss(0, 0.05)
-        if self.fault == "bearing_wear" and operating_state != "SHUTDOWN":
+        if fault_active and self.fault == "bearing_wear" and operating_state != "SHUTDOWN":
             self.fault_progress += 1
             self.vibration += 0.015 * self.fault_progress
 
