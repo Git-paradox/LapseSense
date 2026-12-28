@@ -1,9 +1,9 @@
 """Tests for prediction API payload construction and worker safety guards."""
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from lapsesense_sim.prediction_worker import (
+from lapsesense_sim.prediction_worker import (\n    _request_json,
     PredictionWorkerError,
     _prediction_id,
     _require_both_labels,
@@ -99,13 +99,13 @@ class PredictionPayloadTests(unittest.TestCase):
              "meta": {"total_pages": 1}},
             {"data": events, "meta": {"total_pages": 1}},
         ]
-        rows = fetch_persisted_feature_rows("http://127.0.0.1:8080", machine_id="MOTOR-001")
+        rows = fetch_persisted_feature_rows("http://127.0.0.1:8080", machine_id="MOTOR-001", api_key="worker-secret")
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["machine_id"], "MOTOR-001")
         self.assertEqual(rows[0]["window_end_sequence"], 8)
         self.assertEqual(rows[0]["fault"], "")
         self.assertEqual(request.call_count, 2)
-        self.assertIn("from", request.call_args_list[1].kwargs["params"])
+        self.assertIn("from", request.call_args_list[1].kwargs["params"])\n        self.assertEqual(request.call_args_list[0].kwargs["api_key"], "worker-secret")\n        self.assertEqual(request.call_args_list[1].kwargs["api_key"], "worker-secret")
 
     @patch("lapsesense_sim.prediction_worker._request_json")
     def test_machine_filter_does_not_accept_partial_match(self, request):
