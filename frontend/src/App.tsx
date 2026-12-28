@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE, getMachines, getTelemetry, type Machine, type Telemetry } from "./api";
+import { API_BASE, getMachines, getTelemetry, subscribeTelemetry, type Machine, type Telemetry } from "./api";
 
 function formatTime(value: string): string {
   if (!value || value.startsWith("0001-")) return "No events yet";
@@ -46,6 +46,7 @@ export default function App() {
   const [detailError, setDetailError] = useState("");
   const [query, setQuery] = useState("");
   const [range, setRange] = useState("24h");
+  const [streamConnected, setStreamConnected] = useState(false);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -92,6 +93,16 @@ export default function App() {
     return () => controller.abort();
   }, [selectedId, range]);
 
+  useEffect(() => {
+    if (!selectedId) { setStreamConnected(false); return; }
+    return subscribeTelemetry(selectedId, (event) => {
+      setEvents((current) => current.some((item) => item.event_id === event.event_id)
+        ? current : [event, ...current].slice(0, 500));
+      setMachines((current) => current.map((machine) => machine.machine_id === event.machine_id
+        ? { ...machine, last_seen_at: event.timestamp, event_count: machine.event_count + 1 } : machine));
+    }, setStreamConnected);
+  }, [selectedId]);
+
   const selected = machines.find((machine) => machine.machine_id === selectedId);
   const latest = events[0];
   const filtered = useMemo(() => machines.filter((machine) =>
@@ -134,7 +145,7 @@ export default function App() {
               </div>
 
               <div className="panel detail-panel">
-                <div className="panel-heading"><div><span className="eyebrow">MACHINE DETAIL</span><h2>{selected?.machine_id ?? "Select a machine"}</h2></div>{selected && <span className="live-pill"><span className="status-dot" /> STORED DATA</span>}</div>
+                <div className="panel-heading"><div><span className="eyebrow">MACHINE DETAIL</span><h2>{selected?.machine_id ?? "Select a machine"}</h2></div>{selected && <span className={streamConnected ? "live-pill stream-online" : "live-pill stream-offline"}><span className="status-dot" /> {streamConnected ? "LIVE STREAM" : "STREAM RECONNECTING"}</span>}</div>
                 {!selected ? <div className="empty-state">No machine is registered yet. Start the simulator and ingestion service to populate the factory.</div> : detailLoading ? <div className="empty-state">Loading telemetry…</div> : detailError ? <div className="empty-state error-text">{detailError}</div> : (
                   <>
                     <div className="metric-grid">
