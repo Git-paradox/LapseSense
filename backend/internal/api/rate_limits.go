@@ -18,8 +18,8 @@ const (
 
 type rateBucket struct {
 	tokens   float64
-	lastFill  time.Time
-	lastSeen  time.Time
+	lastFill time.Time
+	lastSeen time.Time
 }
 
 type ipRateLimiter struct {
