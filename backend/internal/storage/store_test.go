@@ -195,3 +195,36 @@ func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 		t.Fatalf("unknown machine returned %d events, want 0", len(empty))
 	}
 }
+
+
+func TestTelemetryHistoryMigrationIndexesExist(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not set; skipping PostgreSQL migration integration test")
+	}
+
+	ctx := context.Background()
+	store, err := New(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("connect to test PostgreSQL: %v", err)
+	}
+	defer store.Close()
+
+	for _, indexName := range []string{
+		"telemetry_events_machine_time_idx",
+		"telemetry_events_machine_ingested_idx",
+		"telemetry_events_fault_time_idx",
+	} {
+		var exists bool
+		err := store.pool.QueryRow(ctx,
+			"SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = $1)",
+			indexName,
+		).Scan(&exists)
+		if err != nil {
+			t.Fatalf("inspect migration index %q: %v", indexName, err)
+		}
+		if !exists {
+			t.Errorf("migration index %q does not exist", indexName)
+		}
+	}
+}
