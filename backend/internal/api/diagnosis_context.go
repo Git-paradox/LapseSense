@@ -16,8 +16,8 @@ type diagnosisContextStore interface {
 
 // DiagnosisContext keeps source-backed simulated facts separate from model interpretation.
 type DiagnosisContext struct {
-	SchemaVersion  string               `json:"schema_version"`
-	Facts          DiagnosisFacts       `json:"facts"`
+	SchemaVersion  string              `json:"schema_version"`
+	Facts          DiagnosisFacts      `json:"facts"`
 	Interpretation ModelInterpretation `json:"model_interpretation"`
 }
 
