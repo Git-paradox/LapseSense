@@ -14,7 +14,7 @@ The fixture defines the exact field names and representative values shared by th
 | machine_id | string | Stable identifier of the virtual machine |
 | timestamp | RFC 3339 timestamp | Event-generation time in UTC |
 | sequence | positive integer | Incrementing counter within a machine and run |
-| operating_state | string | `RUNNING`, `IDLE`, or `STOPPED` |
+| operating_state | string | `WARMING_UP`, `RUNNING`, `IDLE`, or `SHUTDOWN` |
 | sensors | object | Numeric simulated sensor measurements |
 | fault | string or null | Simulator-injected fault label (ground truth) |
 
@@ -53,6 +53,8 @@ The accepted ranges are validation guardrails for this simulator contract, not c
 - `null`: no fault injected.
 - `BEARING_WEAR`: progressive vibration degradation is injected.
 - `OVERHEATING`: a higher temperature equilibrium is injected.
+
+Machine profiles can delay fault activation with `fault_start_tick` and bound it with `fault_duration_ticks`. Both are measured in that machine's one-based telemetry sequence. A missing duration means the injected fault remains active after its start tick. The emitted `fault` field is non-null only while the injection is active; bearing-wear progression accumulates only during active ticks.
 
 The `fault` field is simulator ground truth. It is not an anomaly-detector output. Future analytics predictions must be represented separately with model/version metadata and a score or confidence value.
 
