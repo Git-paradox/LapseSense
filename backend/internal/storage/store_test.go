@@ -148,7 +148,7 @@ func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 			RunID: runID,
 			MachineID: machineID,
 			Timestamp: base.Add(offset),
-			Sequence: int64(index + 1),
+			Sequence: uint64(index + 1),
 			OperatingState: "RUNNING",
 			Sensors: telemetry.SensorReadings{
 				TemperatureC: 60 + float64(index),
