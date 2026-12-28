@@ -77,7 +77,7 @@ Goal: provide grounded diagnostic assistance.
 - [x] Expose a read-only alert feed containing anomalous predictions, filtered by machine and bounded result count.
 - [x] Connect a persisted-telemetry analytics worker to prediction ingestion with run-grouped training/validation/held-out splits and deterministic idempotent prediction IDs.
 - [x] Add evidence and time windows for every diagnosis using actual telemetry, model outputs, alerts, and maintenance history.
-- Separate simulated facts from generated interpretation.
+- [x] Separate simulated facts from generated interpretation in a versioned diagnosis-context API, with provenance labels and model caveats.
 - Never issue physical machine commands.
 - Evaluate hallucination, unsupported claims, and stale context.
 Exit: summaries cite source events and do not invent measurements.

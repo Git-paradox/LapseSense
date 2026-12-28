@@ -312,7 +312,7 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
 | `POST /api/v1/predictions` | Store model predictions |
-| `GET /api/v1/alerts` | List model-generated anomaly alerts |\n| `GET /api/v1/alerts/{predictionID}/evidence` | Retrieve the alert, bounded source telemetry window, model outputs, and linked maintenance history |
+| `GET /api/v1/alerts` | List model-generated anomaly alerts |\n| `GET /api/v1/alerts/{predictionID}/evidence` | Retrieve the alert, bounded source telemetry window, model outputs, and linked maintenance history |\n| `GET /api/v1/alerts/{predictionID}/diagnosis-context` | Retrieve versioned simulated facts separately from model interpretation and caveats |
 | `POST /api/v1/work-orders` | Create an alert-linked maintenance work order |
 | `GET /api/v1/work-orders` | List maintenance work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
@@ -321,7 +321,7 @@ The API is read-only and currently has no authentication or authorization. CORS 
 
 ## Important modelling distinctions and limitations
 
-- The `fault` field is simulator ground truth. It is not a detector prediction.
+- The `fault` field is simulator ground truth. It is not a detector prediction.\n- Diagnosis context separates simulated telemetry facts and maintenance records from stored model interpretation; it explicitly labels the telemetry as non-physical and does not claim a root cause.
 - Anomaly explanations describe model behaviour and are not proof of physical causation.
 - The analytics models are trained and evaluated on synthetic simulator data only.
 - The prediction worker submits predictions from persisted telemetry; alerts and work orders are created from those stored model outputs.

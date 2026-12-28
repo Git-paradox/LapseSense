@@ -149,3 +149,13 @@ physical equipment or external maintenance systems.
 `GET /api/v1/alerts/{prediction_id}/evidence` returns the stored anomaly alert, its exact telemetry evidence window, the source telemetry records for that run, and any linked maintenance work order. The current worker scores eight-event rolling windows; the endpoint therefore returns up to the eight latest source events in the same machine/run at or before the prediction timestamp, ordered by sequence. The response includes the actual window start/end timestamps and sensor values.
 
 The evidence response intentionally excludes the simulator `fault` field. That field is synthetic ground truth used for training/evaluation and is not an observed sensor measurement or diagnostic evidence. A missing telemetry window is represented by an empty telemetry list and a null window; the API does not fabricate measurements. A missing alert returns 404. The endpoint is read-only and does not generate a diagnosis or issue machine commands.
+
+
+## Separated diagnosis context
+
+`GET /api/v1/alerts/{prediction_id}/diagnosis-context` returns a versioned context with two deliberately separate sections:
+
+- `facts` contains source-backed simulator telemetry, its exact time window, machine/run identity, and any linked maintenance work order. It marks the source as simulated and explicitly sets `is_physical_measurement` to `false`.
+- `model_interpretation` contains the stored model name/version, anomaly score, threshold, severity, feature contributions, and metadata. Its meaning is limited to what the model output supports.
+
+The endpoint does not generate a natural-language root-cause diagnosis. It includes caveats that model scores do not establish physical causation and that maintenance history is an operational record. Simulator `fault` labels remain excluded from the operator context because they are synthetic ground truth, not observed sensor evidence. The older evidence endpoint remains available and unchanged for compatibility.
