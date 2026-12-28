@@ -59,8 +59,10 @@ jobs:
         run: go mod download
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Apply database migration
-        run: psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000001_initial_telemetry.sql
+      - name: Apply database migrations
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000001_initial_telemetry.sql
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000002_anomaly_predictions.sql
       - name: Run tests including PostgreSQL integration
         run: go test -race -count=1 ./...
       - name: Check formatting
