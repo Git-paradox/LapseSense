@@ -93,7 +93,9 @@ func (handler *Handler) listMachines(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	search := strings.TrimSpace(r.URL.Query().Get("search"))
 	limit, offset, ok := parsePagination(w, r, 50, 200)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	machines, total, err := handler.store.ListMachines(ctx, search, limit, offset)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "query_failed")
@@ -146,15 +148,15 @@ func (handler *Handler) listTelemetry(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data": events,
 		"meta": map[string]any{
-			"from":  from,
-			"to":    to,
-			"limit": limit,
-			"offset": offset,
-			"page": offset/limit + 1,
-			"total": total,
+			"from":        from,
+			"to":          to,
+			"limit":       limit,
+			"offset":      offset,
+			"page":        offset/limit + 1,
+			"total":       total,
 			"total_pages": totalPages(total, limit),
-			"count": len(events),
-			"order": "event_timestamp_desc",
+			"count":       len(events),
+			"order":       "event_timestamp_desc",
 		},
 	})
 }
@@ -182,7 +184,9 @@ func parsePagination(w http.ResponseWriter, r *http.Request, defaultLimit, maxLi
 }
 
 func totalPages(total, limit int) int {
-	if total == 0 { return 0 }
+	if total == 0 {
+		return 0
+	}
 	return (total + limit - 1) / limit
 }
 
