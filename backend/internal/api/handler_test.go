@@ -22,11 +22,11 @@ type fakeStore struct {
 	gotID      string
 	gotFrom    time.Time
 	gotTo      time.Time
-	gotLimit      int
-	updatedAlert  storage.AlertSummary
-	updateFound   bool
-	updateID      string
-	updateStatus  string
+	gotLimit       int
+	updatedAlert   storage.AlertSummary
+	updateFound    bool
+	updateID       string
+	updateStatus   string
 	updateAssignee string
 }
 
