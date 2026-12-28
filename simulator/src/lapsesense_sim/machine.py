@@ -1,6 +1,7 @@
 """Stateful virtual industrial motor used by the LapseSense simulator."""
 
 import random
+import uuid
 from datetime import datetime, timezone
 
 
@@ -9,7 +10,7 @@ class VirtualMachine:
 
     VALID_FAULTS = {"normal", "bearing_wear", "overheating"}
 
-    def __init__(self, machine_id, fault="normal", seed=None):
+    def __init__(self, machine_id, fault="normal", seed=None, run_id=None):
         if not machine_id or not machine_id.strip():
             raise ValueError("machine_id must be a non-empty string")
         if fault not in self.VALID_FAULTS:
@@ -18,6 +19,7 @@ class VirtualMachine:
             )
 
         self.machine_id = machine_id
+        self.run_id = run_id or str(uuid.uuid4())
         self.fault = fault
         self.random = random.Random(seed)
         self.temperature = 62.0
@@ -28,7 +30,7 @@ class VirtualMachine:
         self.fault_progress = 0
 
     def update(self):
-        """Advance the simulation by one step and return a telemetry event."""
+        """Advance the simulation and create one uniquely identified event."""
         self.sequence += 1
         self.load += self.random.gauss(0, 1.5)
         self.load = max(40.0, min(95.0, self.load))
@@ -57,6 +59,9 @@ class VirtualMachine:
             self.vibration += 0.015 * self.fault_progress
 
         return {
+            "schema_version": 1,
+            "event_id": str(uuid.uuid4()),
+            "run_id": self.run_id,
             "machine_id": self.machine_id,
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "sequence": self.sequence,
