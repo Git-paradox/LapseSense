@@ -223,6 +223,8 @@ export default function App() {
             <footer className="footer-note">LapseSense is a software-only digital twin. Values and fault labels shown here originate from simulated telemetry, not physical equipment.</footer>
           </>
         )}
+        </>
+        )}
       </main>
     </div>
   );
