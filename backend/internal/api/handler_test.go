@@ -15,8 +15,10 @@ import (
 type fakeStore struct {
 	pingErr        error
 	machines       []storage.MachineSummary
-	telemetry      []storage.TelemetryRecord
+	events         []storage.TelemetryRecord
 	alerts         []storage.AlertSummary
+	prediction     storage.Prediction
+	inserted       bool
 	gotID          string
 	gotFrom        time.Time
 	gotTo          time.Time
