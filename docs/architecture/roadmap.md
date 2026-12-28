@@ -53,7 +53,7 @@ Goal: build measurable, explainable analytics.
 - [x] Report precision, recall, F1, false-alarm rate, and detection delay using held-out runs.
 - [x] Version models and attach JSON-safe training/configuration metadata to every prediction.
 - [x] Provide per-feature baseline z-scores and Isolation Forest perturbation explanations, with caveats.
-Exit: reproducible held-out evaluation report with baselines and limitations.
+- [x] Exit: reproducible held-out evaluation report with baselines and limitations (JSON runner, validation-only threshold selection, held-out test metrics, and CI smoke test).
 
 ## Phase 5 — Operator dashboard
 Goal: build a coherent monitoring experience.

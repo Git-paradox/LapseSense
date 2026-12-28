@@ -50,3 +50,28 @@ Never select a threshold using test labels. Keep all windows from one simulator
 run in one split. Report the chosen threshold and validation metrics alongside
 held-out test metrics. These measurements characterize synthetic simulator
 data only; they do not establish real-world predictive-maintenance accuracy.
+
+
+## Reproducible report
+
+Install the ML extra and run the checked-in evaluation workflow from the
+repository root:
+
+```bash
+python -m pip install -e "./simulator[ml]"
+python scripts/run_model_evaluation.py --seed 42 --output reports/model-evaluation.json
+```
+
+The runner builds a deterministic 30-machine virtual fleet with balanced
+normal, bearing-wear, and overheating scenarios. It extracts eight-sample
+rolling windows, splits by run ID, fits both detectors on training runs,
+selects each detector's F1 threshold using validation labels, and reports
+metrics on untouched test runs. The JSON output includes the seed, feature and
+split configuration, per-model thresholds, validation metrics, held-out test
+metrics, detection delay, model versions, and limitations.
+
+The report is generated locally and is not committed as a result artifact;
+rerun the command to regenerate it. Changing the seed changes the deterministic
+simulation and run split. The script fails rather than reporting misleading
+metrics if validation or test data does not contain both normal and fault
+windows.

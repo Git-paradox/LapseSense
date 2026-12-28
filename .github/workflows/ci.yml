@@ -23,6 +23,10 @@ jobs:
         run: python -m pip install -e "./simulator[mqtt,ml]"
       - name: Run simulator tests
         run: python -m unittest discover -s simulator/tests -v
+      - name: Smoke-test reproducible held-out evaluation report
+        run: |
+          python scripts/run_model_evaluation.py --seed 42 --output /tmp/lapsesense-model-evaluation.json
+          python -c "import json; r=json.load(open('/tmp/lapsesense-model-evaluation.json', encoding='utf-8')); assert len(r['models']) == 2; assert all('f1' in m['test'] for m in r['models'])"
 
   go:
     name: Go backend and PostgreSQL tests
