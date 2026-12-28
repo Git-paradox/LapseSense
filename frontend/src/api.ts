@@ -1,0 +1,54 @@
+export type Machine = {
+  machine_id: string;
+  created_at: string;
+  last_seen_at: string;
+  event_count: number;
+};
+
+export type Telemetry = {
+  event_id: string;
+  schema_version: number;
+  run_id: string;
+  machine_id: string;
+  timestamp: string;
+  ingested_at: string;
+  sequence: number;
+  operating_state: string;
+  sensors: {
+    temperature_c: number;
+    vibration_mm_s: number;
+    rpm: number;
+    load_percent: number;
+  };
+  fault: string | null;
+};
+
+type ListResponse<T> = { data: T[] };
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+
+async function request<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, { signal });
+  if (!response.ok) {
+    throw new Error(`API request failed (${response.status})`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function getMachines(signal?: AbortSignal): Promise<Machine[]> {
+  const result = await request<ListResponse<Machine>>("/api/v1/machines", signal);
+  return result.data;
+}
+
+export async function getTelemetry(
+  machineId: string,
+  signal?: AbortSignal,
+): Promise<Telemetry[]> {
+  const params = new URLSearchParams({ limit: "100" });
+  return (await request<ListResponse<Telemetry>>(
+    `/api/v1/machines/${encodeURIComponent(machineId)}/telemetry?${params}`,
+    signal,
+  )).data;
+}
+
+export { API_BASE };

@@ -25,7 +25,7 @@ The project is being developed incrementally as an educational engineering proje
 
 ### LapseSense 2.0 programme
 
-The flagship roadmap, architecture, workstream ownership, and engineering decisions are documented in [docs/architecture](docs/architecture/README.md). The next phase hardens the telemetry contract and end-to-end ingestion path before adding PostgreSQL, analytics, and the dashboard.
+The flagship roadmap, architecture, workstream ownership, and engineering decisions are documented in [docs/architecture](docs/architecture/README.md). The Go service now persists telemetry in PostgreSQL and exposes read-only machine and history APIs. The React + TypeScript operator dashboard is being delivered incrementally; see [frontend/README.md](frontend/README.md) for local setup and current scope.
 
 ## Architecture (target)
 

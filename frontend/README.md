@@ -1,0 +1,49 @@
+# LapseSense operator dashboard
+
+React + TypeScript + Vite frontend for the local LapseSense Go API.
+
+## Requirements
+
+- Node.js 20+
+- npm 10+
+- Go API and PostgreSQL running locally
+
+## Start the backend
+
+From the repository root, start PostgreSQL and Mosquitto, apply the migration if this is a fresh database, and run the Go ingestor as described in [backend/README.md](../backend/README.md).
+
+## Start the dashboard
+
+From the repository root:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The dashboard calls the API at
+`http://127.0.0.1:8080` by default. Override it by creating a local
+`.env.local` file:
+
+```env
+VITE_API_BASE_URL=http://127.0.0.1:8080
+```
+
+The Go API allows browser requests from localhost and 127.0.0.1 on Vite's
+development port 5173 and preview port 4173. Do not expose the unauthenticated
+API beyond the local development environment.
+
+## Current dashboard scope
+
+- Factory machine registry with client-side ID filtering.
+- Machine detail view with latest stored sensor values.
+- Temperature trend for the latest 100 stored records.
+- Recent telemetry table and simulator ground-truth fault labels.
+- Loading, connection error, retry, empty, and no-match states.
+- Machine registry refresh every 15 seconds.
+
+Live telemetry streaming, server-side pagination, alert workflows, and
+maintenance work orders are not implemented yet. The chart is a history view,
+not a live stream. Fault labels shown are simulator ground truth, not model
+predictions.

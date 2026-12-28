@@ -57,12 +57,15 @@ Goal: build measurable, explainable analytics.
 
 ## Phase 5 — Operator dashboard
 Goal: build a coherent monitoring experience.
-- React + TypeScript.
-- Factory overview and machine detail.
-- Live telemetry via WebSockets or SSE.
-- Historical charts and fault timelines.
-- Alerts inbox and maintenance work orders.
-- Filters, pagination, and loading/error/empty states.
+- [x] Bootstrap React + TypeScript + Vite frontend and add production build to CI.
+- [x] Add factory overview and machine detail views backed by the existing Go read APIs.
+- [x] Add historical temperature trend, recent telemetry table, and machine ID filtering.
+- [x] Add loading, connection error, retry, empty, and no-match states.
+- [x] Allow only local dashboard origins through the Go API CORS policy.
+- [ ] Add live telemetry via WebSockets or SSE.
+- [ ] Add historical range controls, richer charts, and fault timelines.
+- [ ] Add alerts inbox and maintenance work orders.
+- [ ] Add server-side filters and pagination.
 Exit: user can monitor a running factory, inspect history, and track an alert.
 
 ## Phase 6 — AI maintenance assistant

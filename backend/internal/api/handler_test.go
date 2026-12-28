@@ -119,3 +119,26 @@ func TestListTelemetryPassesFiltersToStore(t *testing.T) {
 		t.Fatalf("to = %s", database.gotTo)
 	}
 }
+
+func TestDashboardCORSAllowsOnlyLocalOrigins(t *testing.T) {
+	handler := NewHandler(&fakeStore{})
+
+	allowed := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodOptions, "/api/v1/machines", nil)
+	request.Header.Set("Origin", "http://localhost:5173")
+	handler.ServeHTTP(allowed, request)
+	if allowed.Code != http.StatusNoContent {
+		t.Fatalf("allowed preflight status = %d, want %d", allowed.Code, http.StatusNoContent)
+	}
+	if got := allowed.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:5173" {
+		t.Fatalf("allow origin = %q", got)
+	}
+
+	blocked := httptest.NewRecorder()
+	request = httptest.NewRequest(http.MethodOptions, "/api/v1/machines", nil)
+	request.Header.Set("Origin", "https://untrusted.example")
+	handler.ServeHTTP(blocked, request)
+	if blocked.Code != http.StatusForbidden {
+		t.Fatalf("untrusted preflight status = %d, want %d", blocked.Code, http.StatusForbidden)
+	}
+}
