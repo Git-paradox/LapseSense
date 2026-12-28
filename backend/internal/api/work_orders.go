@@ -4,9 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -56,17 +54,8 @@ func optionalString(value string) *string {
 }
 
 func (handler *Handler) createWorkOrder(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
 	var input createWorkOrderRequest
-	if err := decoder.Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_work_order_json")
-		return
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "work_order_body_must_contain_one_json_object")
+	if !decodeJSONBody(w, r, 8*1024, &input, "invalid_work_order_json", "work_order_body_must_contain_one_json_object") {
 		return
 	}
 	input.PredictionID = strings.TrimSpace(input.PredictionID)
@@ -175,17 +164,8 @@ func (handler *Handler) updateWorkOrder(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "work_order_id_must_be_a_valid_uuid")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
 	var input updateWorkOrderRequest
-	if err := decoder.Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_work_order_update_json")
-		return
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "work_order_update_must_contain_one_json_object")
+	if !decodeJSONBody(w, r, 8*1024, &input, "invalid_work_order_update_json", "work_order_update_must_contain_one_json_object") {
 		return
 	}
 	input.Status = strings.TrimSpace(input.Status)

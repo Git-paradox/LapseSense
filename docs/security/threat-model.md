@@ -1,15 +1,15 @@
 # LapseSense Security Review and Threat Model
 
-**Review version:** 1.0  
+**Review version:** 1.1  
 **Review date:** 2026-12-28  
-**Scope:** Current local-development architecture on the `main` branch at the start of this review.  
+**Scope:** Architecture and controls updated through API authentication, role authorization, request rate limiting, and body/header size enforcement on the current `main` branch.  
 **Security posture:** Local-development only. This review is not a penetration test, compliance assessment, or production-readiness approval.
 
 ## 1. Executive summary
 
-LapseSense is a software-only industrial digital twin. Its current deployment is designed for one developer on a trusted local machine. PostgreSQL and Mosquitto ports are bound to loopback by Docker Compose, and the Go HTTP API binds to `127.0.0.1:8080` by default. The current API has no authentication or authorization. MQTT permits anonymous access in the local broker configuration. The development database uses a documented fallback password. These choices are convenient for a local demo but are not suitable for an untrusted network.
+LapseSense is a software-only industrial digital twin. Its current deployment is designed for one developer on a trusted local machine. PostgreSQL and Mosquitto ports are bound to loopback by Docker Compose, and the Go HTTP API binds to `127.0.0.1:8080` by default. The HTTP API now requires distinct operator and analytics bearer keys, with route-level role restrictions. A per-source-IP token bucket and bounded request/header sizes reduce basic HTTP abuse. These controls are a local-development baseline, not a production identity, audit, or edge-protection solution. MQTT still permits anonymous access in the local broker configuration. The development database uses a documented fallback password. These choices are convenient for a local demo but are not suitable for an untrusted network.
 
-The highest-priority risk is unauthorized access to the HTTP API if the service is exposed beyond the local machine or reached through a compromised local process. An unauthenticated caller can read telemetry, model predictions, diagnosis context and work orders, submit arbitrary syntactically valid predictions for existing machine/run IDs, and change alert/work-order lifecycle state. CORS is not an access-control boundary and does not prevent direct HTTP clients from calling the API.
+The highest-priority HTTP risks are exposure or compromise of the development API keys and the browser-visible operator key. The operator key authorizes dashboard reads and workflow changes; the analytics key is restricted to machine inventory/telemetry reads and prediction ingestion. The dashboard key is embedded in the Vite bundle and must never be treated as a production secret. CORS remains a browser policy, not an authorization boundary. The API rate limiter is keyed by the direct TCP peer address and deliberately ignores forwarding headers; behind a reverse proxy, requests may share one bucket until a trusted-proxy design is implemented.
 
 The second major risk is untrusted MQTT publication. Anonymous broker access allows any process that can reach the local broker to publish telemetry. The consumer validates the event schema and topic identity, but it does not authenticate the publisher or cryptographically establish the origin of an event. A forged event can therefore pollute the simulator's telemetry history and downstream model inputs.
 
@@ -79,9 +79,9 @@ Trust boundaries:
 - **TB-1 — Host to local infrastructure:** Docker port bindings currently use loopback. This reduces network exposure but does not protect against malicious software already running on the host.
 - **TB-2 — MQTT publisher to broker:** The current local broker permits anonymous publishers. Topic matching and schema validation are not publisher authentication.
 - **TB-3 — Broker to ingestion process:** The Go consumer parses and validates messages before persistence. A validly shaped forged message can still be accepted.
-- **TB-4 — HTTP client to API:** API routes currently have no authentication or authorization. CORS only controls browser cross-origin response access; it is not an API firewall.
+- **TB-4 — HTTP client to API:** `/api/v1/` routes require bearer authentication and deny-by-default role checks. The operator key authorizes dashboard and workflow operations; the analytics key is limited to machine inventory/telemetry reads and prediction ingestion. CORS remains separate from authorization.
 - **TB-5 — API to database:** The API uses parameterized SQL and a database connection string. Database credentials and database network access remain sensitive.
-- **TB-6 — Analytics worker to API:** The worker submits predictions using the same unauthenticated prediction endpoint. The API cannot currently distinguish the trusted worker from another caller.
+- **TB-6 — Analytics worker to API:** The worker uses a distinct analytics bearer key. The API permits only the worker's required inventory/telemetry reads and prediction submission; it denies alert, diagnosis, SSE, and operator workflow routes.
 - **TB-7 — Source and CI supply chain:** Workflow permissions, third-party actions, dependency versions, and repository write access can affect shipped code.
 
 ## 4. Current controls observed
@@ -90,7 +90,8 @@ The following controls exist in the reviewed implementation. They reduce specifi
 
 - HTTP API defaults to `127.0.0.1:8080`; Compose publishes PostgreSQL and MQTT ports on `127.0.0.1`.
 - CORS allows only the local Vite development and preview origins.
-- Prediction and work-order bodies have explicit byte limits and reject unknown JSON fields; alert updates also have a body limit.
+- Prediction JSON bodies are limited to 64 KiB; alert and work-order mutation bodies are limited to 8 KiB. Oversized bodies receive HTTP 413 and unknown JSON fields are rejected.
+- API request headers are capped at 16 KiB. `/api/v1/` requests use a bounded per-source-IP token bucket (default 120 requests/minute, burst 30); health/readiness and CORS preflight are exempt. Rate-limited responses return HTTP 429 and `Retry-After`.
 - Pagination is bounded and database operations use request-scoped timeouts.
 - SQL calls use parameterized arguments.
 - Prediction and telemetry writes use stable identities and database uniqueness/idempotency behaviour.
@@ -105,18 +106,18 @@ Likelihood and impact are qualitative ratings for the current local-development 
 
 | ID | Threat / abuse case | Likelihood | Impact | Priority | Current state and required treatment |
 |---|---|---:|---:|---:|---|
-| T-01 | Unauthenticated caller reads telemetry, alerts, diagnosis context, and work orders | High if exposed | High | Critical | All HTTP routes are unauthenticated. Add authentication and route-level authorization before remote exposure. |
-| T-02 | Unauthenticated caller changes alert or work-order state | High if exposed | High | Critical | PATCH and work-order creation endpoints are unauthenticated. Enforce operator roles and record actor identity/audit events. |
-| T-03 | Untrusted caller submits forged predictions | High if exposed | High | Critical | Prediction ingestion has no worker identity. Use service credentials/scoped authorization and protect secrets. |
+| T-01 | Unauthorized caller reads telemetry, alerts, diagnosis context, and work orders | Medium if exposed | High | High | Distinct operator/analytics bearer keys and route-level permissions now protect `/api/v1/`. Keep keys secret; replace the development key model with a production identity provider before remote exposure. |
+| T-02 | Unauthorized caller changes alert or work-order state | Medium if exposed | High | High | Workflow mutations require the operator key; analytics credentials are denied. Actor identity/audit events and production identity management remain outstanding. |
+| T-03 | Untrusted caller submits forged predictions | Medium if exposed | High | High | Prediction ingestion requires the analytics key and is denied to the operator role. Protect the analytics secret and add production-grade rotation/identity controls before remote exposure. |
 | T-04 | Local process publishes forged or excessive MQTT telemetry | Medium | High | High | Broker allows anonymous access. Add broker authentication/ACLs, message limits, and publisher identity for non-demo deployments. |
-| T-05 | API or SSE resource exhaustion | Medium | High | High | No application rate/concurrency limits are present; SSE connections can remain open. Add bounded rate/concurrency controls and load tests. |
-| T-06 | Cross-site browser requests are mistaken for access control | Medium | High | High | CORS is restrictive but direct clients bypass it. Authentication and authorization must be independent of CORS. |
-| T-07 | Secrets leak through repository, logs, or developer environment | Medium | High | High | Local fallback credentials are documented; environment-based configuration exists. Keep defaults explicitly development-only, scan commits, and avoid logging connection strings/tokens. |
+| T-05 | API or SSE resource exhaustion | Medium | High | High | A bounded per-source-IP token bucket, 16 KiB header cap, 64 KiB prediction body cap, and 8 KiB workflow body caps are implemented. Concurrent SSE connection caps, proxy-aware client identity, and load/soak validation remain outstanding. |
+| T-06 | Cross-site browser requests are mistaken for access control | Medium | High | High | CORS remains restrictive, and bearer authentication/authorization is enforced server-side independently of CORS. Continue to test both controls separately. |
+| T-07 | Secrets leak through repository, logs, or developer environment | Medium | High | High | API keys are environment-configured and are not logged; the operator key is deliberately exposed by Vite in the local browser bundle. Keep this local-only, scan commits, and use managed secrets plus rotation for remote deployments. |
 | T-08 | Malicious or compromised dependency/action changes application behaviour | Medium | High | High | Dependencies/actions are used in CI. Pin actions to reviewed immutable SHAs, scan dependencies, and review lockfiles/update provenance. |
 | T-09 | Forged or replayed telemetry corrupts model training/evaluation | Medium | High | High | Schema/topic validation and event idempotency exist, but publisher authenticity and freshness policy are absent. Authenticate publishers and define replay/retention controls. |
 | T-10 | Excessive query ranges or pagination cause database load | Medium | Medium | Medium | Pagination is bounded, but telemetry time-range span is not currently capped. Add maximum range and query budgets. |
 | T-11 | Sensitive operational data appears in logs or diagnostic exports | Low–Medium | Medium | Medium | Logs include identifiers and errors. Define redaction and retention before collecting real operator data. |
-| T-12 | Dashboard compromise enables actions as the current operator | Medium if auth added poorly | High | High | Browser is a privileged client for future write operations. Use secure session/token handling, CSRF protection where cookie-based, and server-side role checks. |
+| T-12 | Dashboard compromise enables actions as the current operator | Medium | High | High | The local dashboard carries a Vite-exposed operator API key, so anyone able to inspect its bundle can act as that operator. Never use this browser-key pattern in a shared or production deployment; adopt per-user sessions and audit attribution. |
 | T-13 | Synthetic diagnosis is presented as a verified physical root cause | Medium | High | High | Context marks data simulated and has caveats; grounding evaluation is structural only. Keep provenance visible and prohibit physical claims without verified sources. |
 | T-14 | Database volume or backup is lost, stolen, or tampered with | Low–Medium | High | Medium | Local named volume exists; backup/restore procedure is not documented. Add encrypted backups, access controls, and restore verification. |
 
@@ -124,12 +125,12 @@ Likelihood and impact are qualitative ratings for the current local-development 
 
 ### HTTP API
 
-- An unauthenticated client must not read protected machine history, alerts, evidence, diagnosis context, or work orders once authentication is introduced.
-- Only a role with explicit write permission may create predictions, update alerts, or create/update work orders. The analytics worker should use a separate service identity with prediction-ingestion permission only.
+- Requests without a valid bearer key must not read protected machine history, alerts, evidence, diagnosis context, or work orders. `/healthz` and `/readyz` remain intentionally public.
+- The operator key may read dashboard data and update alerts/work orders. The analytics key may read only machine inventory/telemetry and submit predictions; it must be denied alert, diagnosis, SSE, and work-order routes.
 - Authentication must be enforced in the Go API, not only in the React application, a reverse proxy, or CORS.
 - Authorization must be deny-by-default and evaluated for every route and resource.
-- Invalid, expired, missing, or malformed credentials must fail closed.
-- Request size, query range, execution time, and concurrent streaming limits must be bounded.
+- Missing, invalid, or malformed credentials must fail closed with HTTP 401; valid credentials without route permission must receive HTTP 403. The current static API keys do not expire and require an operational rotation procedure.
+- Request headers and JSON bodies, API request rates, query ranges, execution time, and concurrent streaming limits must be bounded. Header/body and basic per-IP request-rate limits are implemented; telemetry range and concurrent SSE caps remain outstanding.
 - Error responses must not disclose credentials, SQL text, stack traces, or internal connection details.
 - Cookie-based sessions require CSRF protection and secure cookie attributes. Bearer tokens must not be stored in browser local storage without a documented threat assessment.
 
@@ -168,9 +169,9 @@ Likelihood and impact are qualitative ratings for the current local-development 
 
 The following order is deliberate; do not expose the API publicly while any critical item remains unresolved.
 
-1. **Authentication and authorization:** Introduce an explicit identity model, protected-route policy, role matrix, and separate least-privilege analytics-worker identity. Keep health endpoints intentionally minimal.
+1. **Production identity and authorization:** The local API-key role matrix is implemented. Replace shared development keys with per-user/service identities, managed rotation/expiry, and actor attribution before remote exposure. Keep health endpoints intentionally minimal.
 2. **Transport and deployment boundary:** Preserve loopback defaults; require TLS and network restrictions for remote deployments. Add MQTT credentials and topic ACLs before allowing non-local publishers.
-3. **Abuse resistance:** Add HTTP request/concurrency limits, bounded telemetry query ranges, SSE connection limits, and rate limits for sensitive writes.
+3. **Abuse resistance:** Basic per-source-IP request rate and request/header-size limits are implemented. Add bounded telemetry query ranges, SSE connection limits, and load/soak validation; tune rate policies for deployment topology.
 4. **Auditability:** Record authenticated actor/service identity, action, resource, timestamp, and outcome for alert/work-order changes without logging secrets.
 5. **Supply-chain controls:** Pin Actions to full SHAs, add dependency and secret scanning, and document vulnerability triage.
 6. **Operational resilience:** Add metrics, structured redacted logs, backups, restore drills, and load/soak tests.
@@ -196,7 +197,7 @@ A deployment must not be described as production-ready until all of the followin
 - The current local configuration is not safe for exposure to a LAN, public internet, shared lab network, or untrusted browser session.
 - Loopback binding reduces remote reachability but does not protect against malware or malicious users with access to the same host.
 - The current broker's anonymous mode is acceptable only for isolated local development.
-- The current API's lack of authentication/authorization is an intentional development limitation, not a temporary control supplied by CORS.
+- API keys and role checks are implemented, but the Vite-exposed operator key is visible to browser users and the shared-key model lacks user identity, rotation, and auditability. This is not production authentication.
 - The system is not connected to physical machinery and must not be represented as safety-rated or suitable for operational control.
 
 ## 10. Review evidence
@@ -213,4 +214,4 @@ Reviewed implementation and configuration:
 - `.github/workflows/ci.yml`: current CI jobs and workflow permissions.
 - `AGENTS.md`, `README.md`, and `backend/README.md`: project scope and local-only warnings.
 
-This review records the current architecture and establishes requirements for the following authentication, authorization, and abuse-resistance milestones. It does not mark those future controls as implemented.
+This review records the evolving architecture and residual risks. API authentication, route authorization, basic per-source-IP rate limiting, and request-size limits have since been implemented; this document does not represent a penetration test or production security approval.

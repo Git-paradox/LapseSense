@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
-	"io"
 	"net/http"
 	"regexp"
 	"strings"
@@ -23,17 +21,8 @@ func (handler *Handler) updateAlert(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "prediction_id_must_be_a_valid_uuid")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
 	var update alertUpdateRequest
-	if err := decoder.Decode(&update); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid_alert_update_json")
-		return
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		writeError(w, http.StatusBadRequest, "alert_update_must_contain_one_json_object")
+	if !decodeJSONBody(w, r, 8*1024, &update, "invalid_alert_update_json", "alert_update_must_contain_one_json_object") {
 		return
 	}
 	update.Status = strings.TrimSpace(update.Status)

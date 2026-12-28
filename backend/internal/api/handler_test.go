@@ -213,7 +213,7 @@ func TestListAlertsPassesFilters(t *testing.T) {
 }
 
 func TestDashboardCORSAllowsPredictionPOST(t *testing.T) {
-	handler := NewHandler(&fakeStore{})
+	handler := withDashboardCORS(NewHandler(&fakeStore{}))
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodOptions, "/api/v1/predictions", nil)
 	request.Header.Set("Origin", "http://localhost:5173")
@@ -277,5 +277,21 @@ func TestUpdateAlertReturnsNotFound(t *testing.T) {
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPatch, "/api/v1/alerts/"+id, strings.NewReader(`{"status":"resolved"}`)))
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", response.Code)
+	}
+}
+
+func TestDashboardCORSHeadersArePresentOnProtectedErrors(t *testing.T) {
+	handler := withDashboardCORS(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusTooManyRequests, "rate_limit_exceeded")
+	}))
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/machines", nil)
+	request.Header.Set("Origin", "http://localhost:5173")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429", response.Code)
+	}
+	if response.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
+		t.Fatalf("CORS origin header missing on error response: %v", response.Header())
 	}
 }
