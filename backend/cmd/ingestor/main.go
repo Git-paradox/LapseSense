@@ -53,7 +53,7 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           api.NewHandler(store, stream),
+		Handler:           authMiddleware(api.NewHandler(store, stream)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	serverErrors := make(chan error, 1)
