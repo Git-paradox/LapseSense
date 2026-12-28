@@ -86,43 +86,43 @@ type requestMetrics struct {
 	duration map[requestMetricKey]float64
 }
 
-func routePatternForPath(path string) string {
+func routePatternForRequest(method, path string) string {
 	switch {
 	case path == "/healthz", path == "/readyz":
-		return path
+		return method + " " + path
 	case path == "/api/v1/machines":
-		return "GET /api/v1/machines"
+		return method + " /api/v1/machines"
 	case strings.HasPrefix(path, "/api/v1/machines/"):
 		parts := strings.Split(strings.Trim(path, "/"), "/")
 		if len(parts) == 5 && parts[0] == "api" && parts[1] == "v1" && parts[2] == "machines" {
 			switch parts[4] {
 			case "telemetry":
-				return "GET /api/v1/machines/{machineID}/telemetry"
+				return method + " /api/v1/machines/{machineID}/telemetry"
 			case "stream":
-				return "GET /api/v1/machines/{machineID}/stream"
+				return method + " /api/v1/machines/{machineID}/stream"
 			}
 		}
 	case path == "/api/v1/predictions":
-		return "POST /api/v1/predictions"
+		return method + " /api/v1/predictions"
 	case path == "/api/v1/alerts":
-		return "GET /api/v1/alerts"
+		return method + " /api/v1/alerts"
 	case strings.HasPrefix(path, "/api/v1/alerts/"):
 		parts := strings.Split(strings.Trim(path, "/"), "/")
 		if len(parts) == 4 {
-			return "PATCH /api/v1/alerts/{predictionID}"
+			return method + " /api/v1/alerts/{predictionID}"
 		}
 		if len(parts) == 5 {
 			switch parts[4] {
 			case "evidence":
-				return "GET /api/v1/alerts/{predictionID}/evidence"
+				return method + " /api/v1/alerts/{predictionID}/evidence"
 			case "diagnosis-context":
-				return "GET /api/v1/alerts/{predictionID}/diagnosis-context"
+				return method + " /api/v1/alerts/{predictionID}/diagnosis-context"
 			}
 		}
 	case path == "/api/v1/work-orders":
-		return "GET|POST /api/v1/work-orders"
+		return method + " /api/v1/work-orders"
 	case strings.HasPrefix(path, "/api/v1/work-orders/"):
-		return "PATCH /api/v1/work-orders/{workOrderID}"
+		return method + " /api/v1/work-orders/{workOrderID}"
 	}
 	return "unmatched"
 }
@@ -154,7 +154,7 @@ func WithRequestMetrics(next http.Handler) http.Handler {
 			_, route = router.Handler(r)
 		}
 		if route == "" {
-			route = routePatternForPath(r.URL.Path)
+			route = routePatternForRequest(r.Method, r.URL.Path)
 		}
 		key := requestMetricKey{method: r.Method, route: route, status: strconv.Itoa(status)}
 		defaultRequestMetrics.mu.Lock()
