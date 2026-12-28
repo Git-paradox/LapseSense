@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -26,6 +27,18 @@ func main() {
 	authMiddleware, err := api.NewAuthMiddleware(os.Getenv("OPERATOR_API_KEY"), os.Getenv("ANALYTICS_API_KEY"))
 	if err != nil {
 		log.Fatalf("configure API authentication: %v", err)
+	}
+	requestsPerMinute, err := strconv.Atoi(envOrDefault("API_RATE_LIMIT_PER_MINUTE", "120"))
+	if err != nil {
+		log.Fatalf("configure API rate limit: %v", err)
+	}
+	requestBurst, err := strconv.Atoi(envOrDefault("API_RATE_LIMIT_BURST", "30"))
+	if err != nil {
+		log.Fatalf("configure API rate limit burst: %v", err)
+	}
+	rateLimitMiddleware, err := api.NewRateLimitMiddleware(requestsPerMinute, requestBurst)
+	if err != nil {
+		log.Fatalf("configure API rate limiting: %v", err)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -58,8 +71,9 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           authMiddleware(api.NewHandler(store, stream)),
+		Handler:           rateLimitMiddleware(authMiddleware(api.NewHandler(store, stream))),
 		ReadHeaderTimeout: 5 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 	}
 	serverErrors := make(chan error, 1)
 	go func() {
