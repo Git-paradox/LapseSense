@@ -2,12 +2,29 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
+
+func testUUID(t *testing.T) string {
+	t.Helper()
+	var value [16]byte
+	if _, err := rand.Read(value[:]); err != nil {
+		t.Fatalf("generate test UUID: %v", err)
+	}
+	value[6] = (value[6] & 0x0f) | 0x40
+	value[8] = (value[8] & 0x3f) | 0x80
+	encoded := hex.EncodeToString(value[:])
+	return fmt.Sprintf("%s-%s-%s-%s-%s",
+		encoded[0:8], encoded[8:12], encoded[12:16],
+		encoded[16:20], encoded[20:32])
+}
 
 func TestSaveIsDurablyIdempotent(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
@@ -22,12 +39,11 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 	}
 	defer store.Close()
 
-	suffix := time.Now().UTC().Format("20060102150405.000000000")
-	machineID := "storage-test-" + suffix
+	machineID := "storage-test-" + time.Now().UTC().Format("20060102150405.000000000")
 	event := telemetry.Event{
 		SchemaVersion:  1,
-		EventID:        "018f3e2a-7b4c-7d91-8e6f-1234567890ab",
-		RunID:          "018f3e2a-7b4c-7d91-8e6f-1234567890cd",
+		EventID:        testUUID(t),
+		RunID:          testUUID(t),
 		MachineID:      machineID,
 		Timestamp:      time.Now().UTC(),
 		Sequence:       1,
@@ -39,10 +55,6 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 			LoadPercent:   70,
 		},
 	}
-
-	// Give each test invocation its own event and run UUID.
-	event.EventID = "018f3e2a-7b4c-7d91-8e6f-" + "1234567890ab"
-	event.RunID = "018f3e2a-7b4c-7d91-8e6f-" + "1234567890cd"
 
 	inserted, err := store.Save(ctx, event)
 	if err != nil {
