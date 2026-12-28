@@ -11,6 +11,18 @@ The benchmark uses a unique machine prefix for every run, so its event counts ar
 - Install the simulator with MQTT support: `python -m pip install -e "./simulator[mqtt]"`.
 - Set `OPERATOR_API_KEY` in the PowerShell session used to run the benchmark. It must match the key configured for the backend.
 
+## Verify the local simulator version
+
+The benchmark requires the current simulator CLI, including `--machine-count` and `--machine-id-prefix`. After updating the repository to the latest `main`, reinstall the editable package and verify these flags are present:
+
+```powershell
+git pull origin main
+python -m pip install -e "./simulator[mqtt]"
+python -m lapsesense_sim --help
+```
+
+If the help output does not list both fleet options, stop before running the benchmark: the active Python environment is using an older simulator checkout or installation.
+
 ## Short load run
 
 From the repository root in PowerShell:
