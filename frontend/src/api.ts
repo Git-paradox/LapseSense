@@ -193,11 +193,11 @@ export function subscribeTelemetry(machineId: string, onEvent: (event: Telemetry
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split(/\\r?\\n\\r?\\n/);
+        const frames = buffer.split(/\r?\n\r?\n/);
         buffer = frames.pop() ?? "";
         for (const frame of frames) {
-          const data = frame.split(/\\r?\\n/).filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trim()).join("\\n");
+          const data = frame.split(/\r?\n/).filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trim()).join("\n");
           if (data) {
             try { onEvent(JSON.parse(data) as Telemetry); } catch { /* Ignore malformed stream frames. */ }
           }
