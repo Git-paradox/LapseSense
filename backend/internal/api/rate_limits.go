@@ -47,6 +47,10 @@ func NewRateLimitMiddleware(requestsPerMinute, burst int) (func(http.Handler) ht
 		now:      time.Now,
 		maxPeers: maxTrackedClients,
 	}
+	return rateLimitMiddleware(limiter), nil
+}
+
+func rateLimitMiddleware(limiter *ipRateLimiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method == http.MethodOptions || r.URL.Path == "/healthz" ||
@@ -67,7 +71,7 @@ func NewRateLimitMiddleware(requestsPerMinute, burst int) (func(http.Handler) ht
 			}
 			next.ServeHTTP(w, r)
 		})
-	}, nil
+	}
 }
 
 func requestIP(remoteAddr string) string {
