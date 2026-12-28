@@ -98,7 +98,7 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	repeated, inserted, alertExists, err := store.CreateWorkOrder(ctx, WorkOrder{
 		WorkOrderID: testUUID(t), PredictionID: prediction.PredictionID, Title: "Duplicate should not replace",
 	})
-	if err != nil || inserted || !alertExists || repeated.WorkOrderID != workOrder.WorkOrderID {
+	if err != nil || inserted || !alertExists || repeated.WorkOrderID != workOrder.WorkOrderID || repeated.Priority != "high" {
 		t.Fatalf("idempotent CreateWorkOrder() = %+v inserted=%v alertExists=%v err=%v", repeated, inserted, alertExists, err)
 	}
 	orders, err := store.ListWorkOrders(ctx, machineID, "open", 10)
