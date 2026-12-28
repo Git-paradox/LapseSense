@@ -46,7 +46,11 @@ func NewHandler(database store, hubs ...*StreamHub) http.Handler {
 	mux.HandleFunc("POST /api/v1/work-orders", handler.createWorkOrder)
 	mux.HandleFunc("GET /api/v1/work-orders", handler.listWorkOrders)
 	mux.HandleFunc("PATCH /api/v1/work-orders/{workOrderID}", handler.updateWorkOrder)
-	return withDashboardCORS(mux)
+	return mux
+}
+
+func WithDashboardCORS(next http.Handler) http.Handler {
+	return withDashboardCORS(next)
 }
 
 func withDashboardCORS(next http.Handler) http.Handler {
