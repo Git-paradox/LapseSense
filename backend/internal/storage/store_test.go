@@ -124,7 +124,6 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 	}
 }
 
-
 func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -195,7 +194,6 @@ func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 		t.Fatalf("unknown machine returned %d events, want 0", len(empty))
 	}
 }
-
 
 func TestTelemetryHistoryMigrationIndexesExist(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
