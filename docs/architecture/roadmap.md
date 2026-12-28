@@ -35,8 +35,8 @@ Exit: backend restart does not lose accepted events; duplicate delivery creates 
 
 ## Phase 3 — Virtual factory simulator
 Goal: expand from one motor to a configurable virtual factory.
-- Define machine profiles and operating modes.
-- Support multiple independent machines and run IDs.
+- [ ] Define machine profiles and operating modes.
+- [x] Support multiple independent machines and run IDs through deterministic fleet configuration.
 - Add normal load cycles, warm-up, idle, shutdown, and fault progression.
 - Add controlled fault injection with documented parameters.
 - Support simulation speed and deterministic replay.

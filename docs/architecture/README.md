@@ -22,7 +22,7 @@ This is a target architecture, not a claim that every component exists today.
 ## Component responsibilities
 | Component | Responsibility | Current state |
 |---|---|---|
-| Python simulator | Reproducible multi-machine telemetry and controlled fault scenarios | Initial single-machine CLI exists |
+| Python simulator | Reproducible multi-machine telemetry and controlled fault scenarios | Deterministic multi-machine CLI fleet exists |
 | Mosquitto | Decouple publishers and consumers | Local Docker Compose broker exists |
 | Go backend | Validate events, track sequence anomalies, expose API and persistence boundaries | Initial MQTT consumer and validation exist |
 | PostgreSQL | Durable event history, machine registry, predictions, maintenance records | Planned |

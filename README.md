@@ -107,9 +107,21 @@ For reproducible output:
 python -m lapsesense_sim --seed 42 --count 10
 ```
 
+### Simulate a virtual fleet
+
+Run five independent machines for 30 readings each:
+
+```powershell
+python -m lapsesense_sim --machine-count 5 --machine-id-prefix MOTOR --fault bearing_wear --seed 42 --count 30
+```
+
+The simulator emits one event per machine on each simulation step. Each machine has independent sensor state, run ID, event IDs, and sequence counter. The seed makes each machine's sensor stream reproducible. With MQTT transport, each machine publishes to its own versioned topic. `--topic` is intentionally restricted to single-machine runs.
+
 Options:
 
-- `--machine-id`: machine identifier (default: `MACHINE-001`)
+- `--machine-id`: machine identifier for a single-machine run (default: `MACHINE-001`)
+- `--machine-count`: number of virtual machines (1–100; default: `1`)
+- `--machine-id-prefix`: prefix for generated fleet IDs when `--machine-count` is greater than 1 (default: `MACHINE`)
 - `--fault`: `normal`, `bearing_wear`, or `overheating`
 - `--count`: number of readings; zero runs continuously
 - `--interval`: seconds between readings (default: 1.0)
