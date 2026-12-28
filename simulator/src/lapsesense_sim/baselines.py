@@ -10,7 +10,10 @@ from typing import Iterable, Mapping
 
 from .analytics import SENSOR_COLUMNS
 
-FEATURE_SUFFIXES = ("_mean", "_variance", "_rms", "_trend")
+FEATURE_SUFFIXES = (
+    "_mean", "_variance", "_rms", "_trend",
+    "_dominant_frequency_hz", "_spectral_centroid_hz", "_spectral_energy",
+)
 DEFAULT_THRESHOLD = 3.0
 SCALE_FLOOR = 1e-9
 
