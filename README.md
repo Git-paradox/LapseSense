@@ -68,7 +68,7 @@ LapseSense/
 └── README.md
 ```
 
-The Python package directory retains the import name `lapsesense_sim` temporarily to avoid unnecessary churn in the first implementation. The product and repository are named **LapseSense**. We can rename the internal package in a dedicated refactor.
+The Python package is named `lapsesense_sim`, matching the LapseSense project. The simulator is packaged independently so it can be installed in editable mode during development.
 
 ## Requirements
 
