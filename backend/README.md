@@ -1,43 +1,101 @@
-# LapseSense Go Ingestion Service
+# LapseSense Go Backend
 
-The first Go backend component subscribes to MQTT telemetry, validates each event against the LapseSense telemetry contract, and logs accepted readings.
+The Go backend currently runs the MQTT ingestion consumer and a read-only HTTP API in one process.
 
 ## Requirements
 
 - Go 1.23+
-- Local Mosquitto broker (start it from the repository root with Docker Compose)
+- Docker Desktop with Docker Compose
 
-## Run
+## Start infrastructure
+
+From the repository root:
+
+```powershell
+docker compose up -d postgres mosquitto
+```
+
+Apply the schema migration once to a fresh database:
+
+```powershell
+docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1 < backend/migrations/000001_initial_telemetry.sql
+```
+
+## Run the backend
 
 From the repository root:
 
 ```powershell
 cd backend
 go mod tidy
+go test -race ./...
 go run ./cmd/ingestor
 ```
 
-The default configuration subscribes to `lapsesense/#` on `tcp://127.0.0.1:1883`.
+The service connects to PostgreSQL, subscribes to MQTT and starts the HTTP API on `127.0.0.1:8080`.
 
-Environment variables:
+## Configuration
 
-- `MQTT_BROKER_URL`: default `tcp://127.0.0.1:1883`
-- `MQTT_TOPIC`: default `lapsesense/#`
-- `MQTT_CLIENT_ID`: default `lapsesense-go-ingestor`
+- `DATABASE_URL`: PostgreSQL connection string. Defaults to the local Compose database.
+- `MQTT_BROKER_URL`: defaults to `tcp://127.0.0.1:1883`.
+- `MQTT_TOPIC`: defaults to `lapsesense/v1/machines/+/telemetry`.
+- `MQTT_CLIENT_ID`: defaults to `lapsesense-go-ingestor`.
+- `HTTP_ADDR`: defaults to `127.0.0.1:8080`.
+
+## HTTP API
+
+### Liveness
+
+`GET /healthz`
+
+Returns HTTP 200 when the process is responding. It does not check dependencies.
+
+### Readiness
+
+`GET /readyz`
+
+Returns HTTP 200 when PostgreSQL responds to a ping, otherwise HTTP 503.
+
+### List machines
+
+`GET /api/v1/machines`
+
+Returns registered machines with creation time, last-seen time and persisted event count.
+
+### Read telemetry history
+
+`GET /api/v1/machines/{machineID}/telemetry`
+
+Query parameters:
+
+- `from`: optional RFC3339 start timestamp, inclusive. Defaults to 24 hours before the current time.
+- `to`: optional RFC3339 end timestamp, exclusive. Defaults to the current time.
+- `limit`: optional integer from 1 to 500. Defaults to 100.
+
+Results are ordered newest first. The response includes the applied range, limit and result count. Requests with invalid timestamps, reversed ranges or invalid limits receive HTTP 400.
+
+Examples:
+
+```powershell
+curl.exe http://127.0.0.1:8080/healthz
+curl.exe http://127.0.0.1:8080/readyz
+curl.exe http://127.0.0.1:8080/api/v1/machines
+curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?limit=50"
+curl.exe "http://127.0.0.1:8080/api/v1/machines/MACHINE-001/telemetry?from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z"
+```
+
+The API is intentionally read-only and bound to localhost by default. Authentication, authorization, pagination cursors and remote deployment hardening are not yet implemented; do not expose it publicly.
 
 ## Tests
 
-From the `backend` directory:
+From the backend directory:
 
 ```powershell
-go test ./...
+go test -race -count=1 ./...
 ```
 
-## Current scope
+The storage integration test runs when `TEST_DATABASE_URL` is configured and the initial migration has been applied. API handler tests use a fake storage implementation and do not require PostgreSQL.
 
-- MQTT subscription and reconnect configuration.
-- JSON decoding and telemetry validation.
-- Per-machine sequence gap, duplicate, and out-of-order detection.
-- Structured human-readable log output.
+## Current limitations
 
-Telemetry is not persisted yet. PostgreSQL storage and durable idempotency will be introduced in a later milestone. Sequence tracking is currently in-memory and resets when the process restarts.
+All machine telemetry is simulated. The `fault` field is simulator ground truth, not an ML prediction. The API does not provide live streaming; that will be a separate milestone.
