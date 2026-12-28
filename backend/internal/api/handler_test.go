@@ -13,15 +13,13 @@ import (
 )
 
 type fakeStore struct {
-	pingErr    error
-	machines   []storage.MachineSummary
-	events     []storage.TelemetryRecord
-	alerts     []storage.AlertSummary
-	prediction storage.Prediction
-	inserted   bool
-	gotID      string
-	gotFrom    time.Time
-	gotTo      time.Time
+	pingErr        error
+	machines       []storage.MachineSummary
+	telemetry      []storage.TelemetryRecord
+	alerts         []storage.AlertSummary
+	gotID          string
+	gotFrom        time.Time
+	gotTo          time.Time
 	gotLimit       int
 	updatedAlert   storage.AlertSummary
 	updateFound    bool
