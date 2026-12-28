@@ -38,12 +38,20 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	feature := "vibration_rms"
 	contribution := 0.18
 	prediction := Prediction{
-		PredictionID: testUUID(t), MachineID: machineID, RunID: runID,
-		PredictedAt: event.Timestamp, ModelName: "isolation_forest", ModelVersion: "1.0.0",
-		AnomalyScore: 0.42, Threshold: 0.31, IsAnomaly: true,
-		Severity: &severity, TopFeature: &feature, TopFeatureContribution: &contribution,
-		FeatureContributions: map[string]float64{"vibration_rms": 0.18},
-		ModelMetadata: map[string]any{"training_samples": float64(120)},
+		PredictionID:           testUUID(t),
+		MachineID:              machineID,
+		RunID:                  runID,
+		PredictedAt:            event.Timestamp,
+		ModelName:              "isolation_forest",
+		ModelVersion:           "1.0.0",
+		AnomalyScore:           0.42,
+		Threshold:              0.31,
+		IsAnomaly:              true,
+		Severity:               &severity,
+		TopFeature:             &feature,
+		TopFeatureContribution: &contribution,
+		FeatureContributions:   map[string]float64{"vibration_rms": 0.18},
+		ModelMetadata:          map[string]any{"training_samples": float64(120)},
 	}
 	inserted, err := store.SavePrediction(ctx, prediction)
 	if err != nil || !inserted {
@@ -82,8 +90,18 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 func testTelemetryEvent(t *testing.T, machineID, runID string, sequence uint64) telemetry.Event {
 	t.Helper()
 	return telemetry.Event{
-		SchemaVersion: 1, EventID: testUUID(t), RunID: runID, MachineID: machineID,
-		Timestamp: time.Now().UTC(), Sequence: sequence, OperatingState: "RUNNING",
-		Sensors: telemetry.SensorReadings{TemperatureC: 60, VibrationMMS: 2, RPM: 1400, LoadPercent: 70},
+		SchemaVersion:  1,
+		EventID:        testUUID(t),
+		RunID:          runID,
+		MachineID:      machineID,
+		Timestamp:      time.Now().UTC(),
+		Sequence:       sequence,
+		OperatingState: "RUNNING",
+		Sensors: telemetry.SensorReadings{
+			TemperatureC: 60,
+			VibrationMMS: 2,
+			RPM:          1400,
+			LoadPercent:  70,
+		},
 	}
 }
