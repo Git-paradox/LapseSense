@@ -45,6 +45,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
   const [query, setQuery] = useState("");
+  const [range, setRange] = useState("24h");
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -74,7 +75,13 @@ export default function App() {
     const controller = new AbortController();
     setDetailLoading(true);
     setDetailError("");
-    getTelemetry(selectedId, controller.signal)
+    const end = new Date();
+    const durationMs = range === "1h" ? 60 * 60 * 1000
+      : range === "6h" ? 6 * 60 * 60 * 1000
+      : range === "7d" ? 7 * 24 * 60 * 60 * 1000
+      : 24 * 60 * 60 * 1000;
+    const start = new Date(end.getTime() - durationMs);
+    getTelemetry(selectedId, start.toISOString(), end.toISOString(), controller.signal)
       .then(setEvents)
       .catch((cause: unknown) => {
         if (!(cause instanceof DOMException && cause.name === "AbortError")) {
@@ -83,7 +90,7 @@ export default function App() {
       })
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     return () => controller.abort();
-  }, [selectedId]);
+  }, [selectedId, range]);
 
   const selected = machines.find((machine) => machine.machine_id === selectedId);
   const latest = events[0];
@@ -136,9 +143,18 @@ export default function App() {
                       <Metric label="MOTOR SPEED" value={latest?.sensors.rpm.toFixed(0) ?? "—"} unit="RPM" />
                       <Metric label="LOAD" value={latest?.sensors.load_percent.toFixed(1) ?? "—"} unit="%" />
                     </div>
+                    <div className="history-toolbar">
+                      <div><span className="eyebrow">HISTORY WINDOW</span><strong>Telemetry range</strong></div>
+                      <div className="range-controls" role="group" aria-label="Telemetry time range">
+                        {[["1h", "1 hour"], ["6h", "6 hours"], ["24h", "24 hours"], ["7d", "7 days"]].map(([value, label]) =>
+                          <button key={value} className={range === value ? "range-button active" : "range-button"} aria-pressed={range === value} onClick={() => setRange(value)}>{label}</button>)}
+                      </div>
+                    </div>
                     <div className="chart-panel"><TrendChart events={events} /></div>
-                    <div className="section-heading"><h3>Recent telemetry</h3><span>Newest first · {events.length} records</span></div>
-                    {events.length === 0 ? <div className="empty-state">No telemetry found for this machine in the default 24-hour window.</div> : <div className="table-wrap"><table><thead><tr><th>TIME</th><th>STATE</th><th>TEMP.</th><th>VIBRATION</th><th>LABEL</th></tr></thead><tbody>{events.slice(0, 8).map((event) => <tr key={event.event_id}><td>{new Date(event.timestamp).toLocaleTimeString()}</td><td>{event.operating_state.replaceAll("_", " ")}</td><td>{event.sensors.temperature_c.toFixed(1)}°</td><td>{event.sensors.vibration_mm_s.toFixed(2)}</td><td>{event.fault ? <span className="fault-tag">{event.fault}</span> : <span className="normal-tag">NORMAL</span>}</td></tr>)}</tbody></table></div>}
+                    <div className="section-heading"><h3>Recent telemetry</h3><span>Newest first · {events.length} records · {range} window</span></div>
+                    {events.length === 0 ? <div className="empty-state">No telemetry found in this time window.</div> : <div className="table-wrap"><table><thead><tr><th>TIME</th><th>STATE</th><th>TEMP.</th><th>VIBRATION</th><th>LABEL</th></tr></thead><tbody>{events.slice(0, 8).map((event) => <tr key={event.event_id}><td>{new Date(event.timestamp).toLocaleTimeString()}</td><td>{event.operating_state.replaceAll("_", " ")}</td><td>{event.sensors.temperature_c.toFixed(1)}°</td><td>{event.sensors.vibration_mm_s.toFixed(2)}</td><td>{event.fault ? <span className="fault-tag">{event.fault}</span> : <span className="normal-tag">NORMAL</span>}</td></tr>)}</tbody></table></div>}
+                    <div className="section-heading"><h3>Fault timeline</h3><span>Simulator ground truth · {events.filter((event) => Boolean(event.fault)).length} events</span></div>
+                    {events.filter((event) => Boolean(event.fault)).length === 0 ? <div className="empty-state">No simulator fault labels in this time window.</div> : <ol className="fault-timeline">{events.filter((event) => Boolean(event.fault)).slice(0, 12).map((event) => <li key={event.event_id}><span className="timeline-marker" /><div><strong>{event.fault}</strong><small>{new Date(event.timestamp).toLocaleString()} · {event.operating_state.replaceAll("_", " ")}</small></div></li>)}</ol>}
                   </>
                 )}
               </div>
