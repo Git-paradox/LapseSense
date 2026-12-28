@@ -33,7 +33,7 @@ func TestRequestMetricsRecordRouteAndStatus(t *testing.T) {
 	response := httptest.NewRecorder()
 	metricsHandler(response, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := response.Body.String()
-	if !strings.Contains(body, "route=\"/test/{id}\"") || !strings.Contains(body, "status=\"202\"") || strings.Contains(body, "secret-id") {
+	if !strings.Contains(body, "route=\"GET /test/{id}\"") || !strings.Contains(body, "status=\"202\"") || strings.Contains(body, "secret-id") {
 		t.Fatalf("metrics missing bounded route labels: %s", body)
 	}
 }
