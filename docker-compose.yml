@@ -44,8 +44,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-lapsesense}:${POSTGRES_PASSWORD:-lapsesense_dev_only}@postgres:5432/${POSTGRES_DB:-lapsesense}?sslmode=disable
       MQTT_BROKER_URL: tcp://mosquitto:1883
       HTTP_ADDR: 0.0.0.0:8080
-      OPERATOR_API_KEY: ${OPERATOR_API_KEY:?Set OPERATOR_API_KEY before starting the backend container}
-      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:?Set ANALYTICS_API_KEY before starting the backend container}
+      OPERATOR_API_KEY: ${OPERATOR_API_KEY:-}
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-}
       API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
       API_RATE_LIMIT_BURST: ${API_RATE_LIMIT_BURST:-30}
     ports:
