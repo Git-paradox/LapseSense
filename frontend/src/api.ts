@@ -83,6 +83,11 @@ export async function getMachines(signal?: AbortSignal): Promise<Machine[]> {
   return result.data;
 }
 
+export async function getTelemetryPage(machineId: string, from: string, to: string, page = 1, limit = 500, signal?: AbortSignal): Promise<PageResponse<Telemetry>> {
+  const params = new URLSearchParams({ from, to, page: String(page), limit: String(limit) });
+  return request<PageResponse<Telemetry>>("/api/v1/machines/" + encodeURIComponent(machineId) + "/telemetry?" + params, signal);
+}
+
 export async function getTelemetry(
   machineId: string,
   from: string,
