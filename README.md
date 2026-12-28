@@ -101,13 +101,16 @@ docker compose ps
 
 Wait until both services report healthy. Default local ports are PostgreSQL `5432` and MQTT `1883`, bound to localhost.
 
-On a fresh database, apply the schema migration once:
+On a fresh database, apply all four schema migrations in order:
 
 ```powershell
 Get-Content -Raw .\backend\migrations\000001_initial_telemetry.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000002_anomaly_predictions.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000003_alert_lifecycle.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000004_maintenance_work_orders.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
 
-The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply the initial migration on every start; only apply it when creating a fresh database.
+The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply migrations on every start; apply them once, in order, when creating a fresh database.
 
 ### 3. Start the Go ingestion and API service
 
