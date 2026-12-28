@@ -24,7 +24,7 @@ type TelemetryRecord struct {
 	MachineID      string                   `json:"machine_id"`
 	Timestamp      time.Time                `json:"timestamp"`
 	IngestedAt     time.Time                `json:"ingested_at"`
-	Sequence       uint64                   `json:"sequence"`
+	Sequence       int64                   `json:"sequence"`
 	OperatingState string                   `json:"operating_state"`
 	Sensors        telemetry.SensorReadings `json:"sensors"`
 	Fault          *string                  `json:"fault"`
