@@ -86,7 +86,7 @@ Exit: summaries cite source events and do not invent measurements.
 - [x] Complete architecture-based security review and threat model; document assets, trust boundaries, abuse cases, current controls, residual risks, and ordered remediation gates.
 - [x] Add API key authentication and role-based authorization: operator reads/workflow writes and analytics-scoped telemetry reads and prediction ingestion; require credentials at startup.
 - [x] Rate and input-size limits: configurable per-source-IP token bucket, bounded client tracking, 16 KiB request headers, 64 KiB prediction bodies, and 8 KiB alert/work-order mutation bodies with HTTP 413 responses.
-- [x] Backend observability foundation: JSON structured request logs, server-generated request IDs, and Prometheus-compatible HTTP request counters/duration endpoint.\n- Metrics, traces, structured logs, and dashboards (Grafana dashboards and distributed tracing remain outstanding).
+- [x] Backend observability foundation: JSON structured request logs, server-generated request IDs, and Prometheus-compatible HTTP request counters/duration endpoint.\n- [x] Provision Prometheus scraping and persistent local metrics, plus a Grafana HTTP observability dashboard (distributed tracing remains outstanding).
 - Load and soak tests.
 - CI quality gates and dependency scanning.
 - Reproducible deployment and backup/restore documentation.
