@@ -47,31 +47,27 @@ func TestRateLimitMiddlewareEnforcesBurstAndReturnsRetryAfter(t *testing.T) {
 	}
 }
 
-func TestIPRateLimiterRefillsTokensAndSeparatesSourceIPs(t *testing.T) {
-	limiter := &ipRateLimiter{
-		buckets: make(map[string]*rateBucket),
-		rate: 1, burst: 1, maxPeers: maxTrackedClients,
-	}
+func TestRateLimitMiddlewareRefillsTokensAndSeparatesSourceIPs(t *testing.T) {
 	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
-	limiter.now = func() time.Time { return now }
-	wrapped := func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			allowed, _ := limiter.allow(requestIP(r.RemoteAddr), limiter.now())
-			if !allowed {
-				w.WriteHeader(http.StatusTooManyRequests)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
+	limiter := &ipRateLimiter{
+		buckets: make(map[string]*rateBucket), rate: 1, burst: 1,
+		now: func() time.Time { return now }, maxPeers: maxTrackedClients,
 	}
-	handler := wrapped(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	called := 0
+	handler := rateLimitMiddleware(limiter)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called++
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/machines", nil)
 	request.RemoteAddr = "192.0.2.10:1234"
 	request.Header.Set("X-Forwarded-For", "198.51.100.99")
 	first := httptest.NewRecorder()
 	handler.ServeHTTP(first, request)
+	secondIP := httptest.NewRequest(http.MethodGet, "/api/v1/machines", nil)
+	secondIP.RemoteAddr = "192.0.2.11:1234"
 	second := httptest.NewRecorder()
-	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/api/v1/machines", nil))
+	handler.ServeHTTP(second, secondIP)
 	if first.Code != http.StatusNoContent || second.Code != http.StatusNoContent {
 		t.Fatalf("different source IPs should have independent buckets: %d, %d", first.Code, second.Code)
 	}
@@ -85,6 +81,9 @@ func TestIPRateLimiterRefillsTokensAndSeparatesSourceIPs(t *testing.T) {
 	handler.ServeHTTP(refilled, request.Clone(request.Context()))
 	if refilled.Code != http.StatusNoContent {
 		t.Fatalf("refilled status = %d, want 204", refilled.Code)
+	}
+	if called != 3 {
+		t.Fatalf("downstream calls = %d, want 3", called)
 	}
 }
 
