@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { API_BASE, getAlerts, getAlertsPage, getMachinesPage, getTelemetry, subscribeTelemetry, updateAlert, createWorkOrder as createWorkOrderRequest, getWorkOrdersPage, updateWorkOrder as updateWorkOrderRequest, type Alert, type Machine, type Telemetry, type WorkOrder, type PageMeta } from "./api";
+import { API_BASE, getAlertsPage, getMachinesPage, getTelemetry, subscribeTelemetry, updateAlert, createWorkOrder as createWorkOrderRequest, getWorkOrdersPage, updateWorkOrder as updateWorkOrderRequest, type Alert, type Machine, type Telemetry, type WorkOrder, type PageMeta } from "./api";
 
 function formatTime(value: string): string {
   if (!value || value.startsWith("0001-")) return "No events yet";
@@ -291,6 +291,7 @@ export default function App() {
                     <span className="machine-icon">M</span><span className="machine-info"><strong>{machine.machine_id}</strong><small>Last seen {formatTime(machine.last_seen_at)}</small></span><span className="event-count">{machine.event_count.toLocaleString()} <small>events</small></span><span className="chevron">›</span>
                   </button>)}
                 </div>}
+                <div className="pagination-controls"><span>Page {machineMeta.page} of {Math.max(1, machineMeta.total_pages)} · {machineMeta.total} machines</span><div><button className="range-button" disabled={machinePage <= 1} onClick={() => setMachinePage((page) => page - 1)}>Previous</button><button className="range-button" disabled={machinePage >= machineMeta.total_pages} onClick={() => setMachinePage((page) => page + 1)}>Next</button></div></div>
               </div>
 
               <div className="panel detail-panel">
