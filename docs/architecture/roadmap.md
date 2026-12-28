@@ -79,7 +79,7 @@ Goal: provide grounded diagnostic assistance.
 - [x] Add evidence and time windows for every diagnosis using actual telemetry, model outputs, alerts, and maintenance history.
 - [x] Separate simulated facts from generated interpretation in a versioned diagnosis-context API, with provenance labels and model caveats.
 - Never issue physical machine commands.
-- Evaluate hallucination, unsupported claims, and stale context.
+- [x] Add deterministic diagnosis-response grounding evaluation for unsupported/prohibited claims, source provenance, and stale context (structural checks; semantic entailment remains a documented limitation).
 Exit: summaries cite source events and do not invent measurements.
 
 ## Phase 7 — Production engineering and portfolio release
