@@ -12,7 +12,7 @@ LapseSense is a software-only industrial monitoring and predictive-maintenance p
 - **Telemetry:** versioned JSON events with machine, run, event and sequence identity.
 - **Transport and ingestion:** MQTT QoS 1 via Mosquitto, Go consumer, payload validation and sequence checks.
 - **Persistence:** PostgreSQL storage with durable event deduplication and machine/run history.
-- **HTTP API:** liveness/readiness, machine inventory, bounded time-range telemetry queries, per-machine Server-Sent Events (SSE), prediction ingestion and a read-only alert feed.
+- **HTTP API:** liveness/readiness, Prometheus-compatible HTTP metrics, request correlation IDs, structured request logs, machine inventory, bounded time-range telemetry queries, per-machine Server-Sent Events (SSE), prediction ingestion and a read-only alert feed.
 - **Analytics:** rolling statistical and frequency-domain features, statistical baseline, Isolation Forest, feature-level diagnostic explanations, model metadata, leakage-safe held-out evaluation, and a worker that scores persisted telemetry and submits predictions to the Go API. A deterministic diagnosis-response evaluator checks source references, prohibited claim categories, provenance, and context freshness.
 - **Dashboard:** React + TypeScript factory overview, machine detail, independently scaled multi-sensor history charts, telemetry table, simulator fault timeline, live telemetry updates, anomaly alert inbox and linked maintenance work orders.
 
@@ -318,7 +318,7 @@ The Go service listens on `127.0.0.1:8080` by default:
 | Endpoint | Purpose |
 |---|---|
 | `GET /healthz` | Process liveness |
-| `GET /readyz` | PostgreSQL readiness |
+| `GET /readyz` | PostgreSQL readiness |\n| `GET /metrics` | Prometheus-compatible HTTP request metrics (local-only) |
 | `GET /api/v1/machines` | Machine inventory and event counts |
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
@@ -330,7 +330,7 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/work-orders` | List maintenance work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
 
-All `/api/v1/` routes require bearer authentication. The operator key can read data and manage alert/work-order workflows; the analytics key can read machine inventory/telemetry and submit predictions only. `/healthz` and `/readyz` remain public. CORS is restricted to local dashboard origins and is not an authorization control. The local MQTT broker still permits anonymous access. Do not expose the API, broker, or database to an untrusted network.
+The backend emits structured JSON request logs and assigns a server-generated `X-Request-ID` to each HTTP request. `GET /metrics` exposes process-local Prometheus-format request counters and cumulative duration, using bounded route-pattern labels; keep it on localhost. Metrics reset when the backend restarts. All `/api/v1/` routes require bearer authentication. The operator key can read data and manage alert/work-order workflows; the analytics key can read machine inventory/telemetry and submit predictions only. `/healthz` and `/readyz` remain public. CORS is restricted to local dashboard origins and is not an authorization control. The local MQTT broker still permits anonymous access. Do not expose the API, broker, or database to an untrusted network.
 
 ## Important modelling distinctions and limitations
 
