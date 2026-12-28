@@ -30,7 +30,7 @@ Goal: persist telemetry and expose reliable history queries.
 - Implement idempotency with a stable event identity.
 - [x] Add machine inventory and time-range telemetry query endpoints.
 - [x] Add database integration and migration tests for history queries.
-- [ ] Add liveness and database-readiness endpoints.
+- [x] Add liveness and database-readiness endpoints.
 Exit: backend restart does not lose accepted events; duplicate delivery creates no duplicate rows; API history matches stored events.
 
 ## Phase 3 — Virtual factory simulator
@@ -40,12 +40,13 @@ Goal: expand from one motor to a configurable virtual factory.
 - [x] Add normal load cycles, warm-up, idle, shutdown, and fault progression.
 - [x] Add controlled fault injection with documented parameters.
 - [x] Support simulation speed and deterministic replay.
-- Generate labelled datasets.
+- [x] Generate labelled datasets.
 Exit: multiple machines run reproducibly and export ground-truth datasets.
 
 ## Phase 4 — Analytics and predictive maintenance
 Goal: build measurable, explainable analytics.
-- Extract rolling statistics, RMS, variance, trends, and frequency features where appropriate.
+- [x] Extract rolling statistics, RMS, variance, and trends from leakage-separated telemetry windows.
+- Extract frequency features where appropriate.
 - Establish statistical baselines before ML.
 - Evaluate Isolation Forest and suitable alternatives.
 - Use leakage-safe splits for classification.
