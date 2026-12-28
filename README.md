@@ -275,7 +275,7 @@ python .\\scripts\\evaluate_diagnosis_response.py .\\reports\\candidate-diagnosi
 
 ## Run the prediction worker
 
-The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
+The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Set `ANALYTICS_API_KEY` in the shell to the same value configured for the Go API. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
 
 ```powershell
 python .\\scripts\\run_prediction_worker.py --api-url http://127.0.0.1:8080 --lookback-hours 168 --model both
@@ -327,7 +327,7 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/work-orders` | List maintenance work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
 
-The API is read-only and currently has no authentication or authorization. CORS is restricted to local dashboard origins. Do not expose it to an untrusted network.
+All `/api/v1/` routes require bearer authentication. The operator key can read data and manage alert/work-order workflows; the analytics key can only submit predictions. `/healthz` and `/readyz` remain public. CORS is restricted to local dashboard origins and is not an authorization control. The local MQTT broker still permits anonymous access. Do not expose the API, broker, or database to an untrusted network.
 
 ## Important modelling distinctions and limitations
 
