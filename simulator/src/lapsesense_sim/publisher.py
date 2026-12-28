@@ -3,19 +3,21 @@
 import json
 
 
-class MQTTTelemetryPublisher:
-    """Publish telemetry dictionaries to an MQTT topic.
+def telemetry_topic(machine_id):
+    """Return the versioned MQTT topic for a machine."""
+    if not machine_id or "/" in machine_id or "+" in machine_id or "#" in machine_id:
+        raise ValueError("machine_id is not valid for an MQTT topic")
+    return f"lapsesense/v1/machines/{machine_id}/telemetry"
 
-    The MQTT client is injected optionally to make this class testable without
-    a running broker. The Paho dependency is imported only when a real client
-    is required.
-    """
+
+class MQTTTelemetryPublisher:
+    """Publish telemetry dictionaries to a machine-specific MQTT topic."""
 
     def __init__(
         self,
         host="127.0.0.1",
         port=1883,
-        topic="lapsesense/machines/telemetry",
+        topic=None,
         client_id="lapsesense-simulator",
         qos=1,
         client=None,
@@ -49,12 +51,11 @@ class MQTTTelemetryPublisher:
         self.client.loop_start()
 
     def publish(self, telemetry):
-        """Serialize and publish one telemetry event."""
-        payload = json.dumps(telemetry, separators=(",", ":"))
+        """Publish one event. Retrying this method with the same event preserves identity."""
+        payload = json.dumps(telemetry, separators=(",", ":"), allow_nan=False)
         result = self.client.publish(self.topic, payload, qos=self.qos)
 
         result.wait_for_publish(timeout=10)
-
         if not result.is_published():
             raise TimeoutError("MQTT publish did not complete within 10 seconds")
 

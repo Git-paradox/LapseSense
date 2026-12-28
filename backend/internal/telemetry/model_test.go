@@ -1,89 +1,86 @@
 package telemetry
 
 import (
+	"os"
 	"strings"
 	"testing"
-	"time"
 )
 
-func validPayload() string {
-	return `{
-		"machine_id":"MACHINE-001",
-		"timestamp":"2026-12-28T07:08:45.211971Z",
-		"sequence":1,
-		"operating_state":"RUNNING",
-		"sensors":{
-			"temperature_c":68.03,
-			"vibration_mm_s":3.052,
-			"rpm":1448.24,
-			"load_percent":74.43
-		},
-		"fault":"BEARING_WEAR"
-	}`
+func validPayload(t *testing.T) []byte {
+	t.Helper()
+	payload, err := os.ReadFile("../../../contracts/telemetry/v1/valid-event.json")
+	if err != nil {
+		t.Fatalf("read shared fixture: %v", err)
+	}
+	return payload
 }
 
-func TestDecodeValidEvent(t *testing.T) {
-	event, err := Decode([]byte(validPayload()))
+func TestDecodeValidSharedFixture(t *testing.T) {
+	event, err := Decode(validPayload(t))
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)
 	}
-	if event.MachineID != "MACHINE-001" {
-		t.Fatalf("MachineID = %q", event.MachineID)
+	if event.MachineID != "MACHINE-001" || event.Sequence != 1 {
+		t.Fatalf("unexpected event identity: %+v", event)
 	}
-	if event.Sequence != 1 {
-		t.Fatalf("Sequence = %d, want 1", event.Sequence)
-	}
-	if event.Fault == nil || *event.Fault != "BEARING_WEAR" {
-		t.Fatalf("Fault = %v, want BEARING_WEAR", event.Fault)
+	if event.SchemaVersion != 1 {
+		t.Fatalf("SchemaVersion = %d, want 1", event.SchemaVersion)
 	}
 }
 
-func TestDecodeAcceptsNullFault(t *testing.T) {
-	payload := strings.Replace(validPayload(), `"BEARING_WEAR"`, "null", 1)
-	event, err := Decode([]byte(payload))
-	if err != nil {
-		t.Fatalf("Decode() error = %v", err)
+func TestDecodeRejectsInvalidPayloads(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(string) string
+	}{
+		{"unknown field", func(s string) string {
+			return strings.Replace(s, "\"schema_version\": 1,", "\"schema_version\": 1,\n  \"unexpected\": true,", 1)
+		}},
+		{"unsupported version", func(s string) string {
+			return strings.Replace(s, "\"schema_version\": 1", "\"schema_version\": 2", 1)
+		}},
+		{"missing event id", func(s string) string {
+			return strings.Replace(s, "  \"event_id\": \"018f3e2a-7b4c-7d91-8e6f-1234567890ab\",\n", "", 1)
+		}},
+		{"zero sequence", func(s string) string {
+			return strings.Replace(s, "\"sequence\": 1", "\"sequence\": 0", 1)
+		}},
+		{"invalid load", func(s string) string {
+			return strings.Replace(s, "\"load_percent\": 72.5", "\"load_percent\": 140", 1)
+		}},
+		{"unsupported state", func(s string) string {
+			return strings.Replace(s, "RUNNING", "BROKEN", 1)
+		}},
+		{"invalid fault", func(s string) string {
+			return strings.Replace(s, "\"fault\": null", "\"fault\": \"UNKNOWN\"", 1)
+		}},
 	}
-	if event.Fault != nil {
-		t.Fatalf("Fault = %v, want nil", event.Fault)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			payload := test.edit(string(validPayload(t)))
+			if _, err := Decode([]byte(payload)); err == nil {
+				t.Fatal("Decode() expected validation error")
+			}
+		})
 	}
 }
 
-func TestDecodeRejectsInvalidJSON(t *testing.T) {
-	if _, err := Decode([]byte("{")); err == nil {
-		t.Fatal("Decode() expected invalid JSON error")
+func TestDecodeRejectsOversizedPayload(t *testing.T) {
+	payload := make([]byte, MaxPayloadBytes+1)
+	if _, err := Decode(payload); err == nil {
+		t.Fatal("Decode() expected oversized payload error")
 	}
 }
 
-func TestDecodeRejectsZeroSequence(t *testing.T) {
-	payload := strings.Replace(validPayload(), `"sequence":1`, `"sequence":0`, 1)
-	if _, err := Decode([]byte(payload)); err == nil {
-		t.Fatal("Decode() expected zero sequence error")
-	}
-}
-
-func TestDecodeRejectsOutOfRangeLoad(t *testing.T) {
-	payload := strings.Replace(validPayload(), `"load_percent":74.43`, `"load_percent":140`, 1)
-	if _, err := Decode([]byte(payload)); err == nil {
-		t.Fatal("Decode() expected load range error")
-	}
-}
-
-func TestDecodeRejectsUnsupportedState(t *testing.T) {
-	payload := strings.Replace(validPayload(), "RUNNING", "BROKEN", 1)
-	if _, err := Decode([]byte(payload)); err == nil {
-		t.Fatal("Decode() expected unsupported state error")
-	}
-}
-
-func TestEventTimestampIsParsed(t *testing.T) {
-	event, err := Decode([]byte(validPayload()))
+func TestValidateTopic(t *testing.T) {
+	event, err := Decode(validPayload(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if event.Timestamp.Location() == time.Local {
-		// A parsed RFC3339 timestamp is valid; this branch simply ensures
-		// the timestamp is represented as a concrete time.Time value.
-		t.Log("timestamp parsed successfully")
+	if err := ValidateTopic("lapsesense/v1/machines/MACHINE-001/telemetry", event); err != nil {
+		t.Fatalf("ValidateTopic() error = %v", err)
+	}
+	if err := ValidateTopic("lapsesense/v1/machines/MACHINE-002/telemetry", event); err == nil {
+		t.Fatal("ValidateTopic() expected machine mismatch error")
 	}
 }

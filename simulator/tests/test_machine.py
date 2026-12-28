@@ -2,44 +2,49 @@
 
 import json
 import unittest
+import uuid
+from pathlib import Path
 
 from lapsesense_sim.machine import VirtualMachine
 
 
 class VirtualMachineTests(unittest.TestCase):
-    def test_sequence_increments(self):
+    def test_sequence_and_event_identity(self):
         machine = VirtualMachine("MACHINE-001", seed=10)
         first = machine.update()
         second = machine.update()
 
         self.assertEqual(first["sequence"], 1)
         self.assertEqual(second["sequence"], 2)
+        self.assertNotEqual(first["event_id"], second["event_id"])
+        self.assertEqual(first["run_id"], second["run_id"])
+        self.assertEqual(first["schema_version"], 1)
+        uuid.UUID(first["event_id"])
+        uuid.UUID(first["run_id"])
 
-    def test_telemetry_contract(self):
-        machine = VirtualMachine("MACHINE-001", seed=10)
+    def test_telemetry_matches_shared_contract_fixture(self):
+        fixture_path = (
+            Path(__file__).parents[2]
+            / "contracts"
+            / "telemetry"
+            / "v1"
+            / "valid-event.json"
+        )
+        fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+        machine = VirtualMachine(
+            fixture["machine_id"],
+            run_id=fixture["run_id"],
+            seed=10,
+        )
         reading = machine.update()
 
-        self.assertEqual(
-            set(reading),
-            {
-                "machine_id",
-                "timestamp",
-                "sequence",
-                "operating_state",
-                "sensors",
-                "fault",
-            },
-        )
-        self.assertEqual(
-            set(reading["sensors"]),
-            {
-                "temperature_c",
-                "vibration_mm_s",
-                "rpm",
-                "load_percent",
-            },
-        )
-        json.dumps(reading)
+        self.assertEqual(set(reading), set(fixture))
+        self.assertEqual(reading["schema_version"], fixture["schema_version"])
+        self.assertEqual(reading["run_id"], fixture["run_id"])
+        self.assertEqual(reading["machine_id"], fixture["machine_id"])
+        self.assertEqual(reading["sequence"], fixture["sequence"])
+        self.assertEqual(set(reading["sensors"]), set(fixture["sensors"]))
+        json.dumps(reading, allow_nan=False)
 
     def test_normal_fault_label_is_none(self):
         machine = VirtualMachine("MACHINE-001", seed=10)
