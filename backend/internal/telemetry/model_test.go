@@ -40,7 +40,7 @@ func TestDecodeRejectsInvalidPayloads(t *testing.T) {
 			return strings.Replace(s, "\"schema_version\": 1", "\"schema_version\": 2", 1)
 		}},
 		{"missing event id", func(s string) string {
-			return strings.Replace(s, "  \"event_id\": \"018f3e2a-7b4c-7d91-8e6f-1234567890ab\",\n", "", 1)
+			return strings.Replace(s, "\"event_id\": \"018f3e2a-7b4c-7d91-8e6f-1234567890ab\"", "\"event_id\": \"\"", 1)
 		}},
 		{"zero sequence", func(s string) string {
 			return strings.Replace(s, "\"sequence\": 1", "\"sequence\": 0", 1)
