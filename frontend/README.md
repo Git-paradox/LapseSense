@@ -38,7 +38,8 @@ API beyond the local development environment.
 
 - Factory machine registry with client-side ID filtering.
 - Machine detail view with latest stored sensor values.
-- Temperature trend for the latest 100 stored records.
+- Temperature trend with selectable 1-hour, 6-hour, 24-hour, and 7-day history windows (up to 500 records per query).
+- Fault timeline based on simulator ground-truth labels in the selected time window.
 - Recent telemetry table and simulator ground-truth fault labels.
 - Loading, connection error, retry, empty, and no-match states.
 - Machine registry refresh every 15 seconds.
