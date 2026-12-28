@@ -49,8 +49,8 @@ Goal: build measurable, explainable analytics.
 - Extract frequency features where appropriate.
 - [x] Establish statistical baselines before ML.
 - [x] Add an Isolation Forest reference detector with run-level leakage-safe splitting.
-- Use leakage-safe splits for classification.
-- Report precision, recall, F1, false-alarm rate, and detection delay.
+- [x] Use leakage-safe splits for classification.
+- [x] Report precision, recall, F1, false-alarm rate, and detection delay using held-out runs.
 - Version models and store prediction metadata.
 - Provide feature-level explanations and caveats.
 Exit: reproducible held-out evaluation report with baselines and limitations.
