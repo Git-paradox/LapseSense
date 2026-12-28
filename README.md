@@ -328,9 +328,9 @@ The API is read-only and currently has no authentication or authorization. CORS 
 - SSE is best-effort and in-process; PostgreSQL is the durable source of truth.
 - No physical motor, sensor, controller or industrial deployment has been validated.
 
-## Documentation and contribution
+## Security posture\n\nLapseSense is currently a local-development-only simulation. The HTTP API has no authentication or authorization, and the local Mosquitto broker permits anonymous access. Loopback bindings and restrictive CORS are not substitutes for access control. Do not expose the API, broker, or database to a LAN or public network. See the [security review and threat model](docs/security/threat-model.md) for the current risk register and required remediation gates.\n\n## Documentation and contribution
 
-- [Architecture and programme overview](docs/architecture/README.md)
+- [Architecture and programme overview](docs/architecture/README.md)\n- [Security review and threat model](docs/security/threat-model.md)
 - [Engineering roadmap](docs/architecture/roadmap.md)
 - [Telemetry schema](docs/telemetry-schema.md)
 - [Model evaluation](docs/model-evaluation.md)
