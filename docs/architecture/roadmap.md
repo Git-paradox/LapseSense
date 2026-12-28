@@ -84,7 +84,7 @@ Exit: summaries cite source events and do not invent measurements.
 
 ## Phase 7 — Production engineering and portfolio release
 - [x] Complete architecture-based security review and threat model; document assets, trust boundaries, abuse cases, current controls, residual risks, and ordered remediation gates.
-- Add API key authentication and role-based authorization: operator reads/workflow writes and analytics-scoped telemetry reads and prediction ingestion; require credentials at startup.
+- [x] Add API key authentication and role-based authorization: operator reads/workflow writes and analytics-scoped telemetry reads and prediction ingestion; require credentials at startup.
 - Rate and input-size limits.
 - Metrics, traces, structured logs, and dashboards.
 - Load and soak tests.
