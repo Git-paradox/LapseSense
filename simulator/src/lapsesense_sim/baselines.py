@@ -5,6 +5,7 @@ simple reference detector, not a trained predictive-maintenance model.
 """
 
 import math
+from datetime import datetime, timezone
 from collections import defaultdict
 from typing import Iterable, Mapping
 
@@ -46,10 +47,22 @@ class StatisticalBaseline:
             raise ValueError("threshold must be positive")
         self._baselines: dict[str, dict[str, tuple[float, float]]] = {}
         self._feature_names: tuple[str, ...] = ()
+        self._metadata: dict[str, object] | None = None
 
     @property
     def operating_states(self) -> tuple[str, ...]:
         return tuple(sorted(self._baselines))
+
+    @property
+    def metadata(self) -> dict[str, object]:
+        """Return a JSON-safe snapshot describing the fitted baseline."""
+        if self._metadata is None:
+            raise RuntimeError("fit the baseline before requesting model metadata")
+        return {
+            **self._metadata,
+            "features": list(self._metadata["features"]),
+            "training_samples_by_state": dict(self._metadata["training_samples_by_state"]),
+        }
 
     def fit(
         self,
@@ -102,6 +115,17 @@ class StatisticalBaseline:
 
         self._baselines = fitted
         self._feature_names = feature_names or ()
+        self._metadata = {
+            "model_name": "statistical_baseline",
+            "model_version": "1.0.0",
+            "trained_at": datetime.now(timezone.utc).isoformat(),
+            "training_samples": sum(len(state_rows) for state_rows in grouped.values()),
+            "training_samples_by_state": {
+                state: len(state_rows) for state, state_rows in sorted(grouped.items())
+            },
+            "features": list(self._feature_names),
+            "parameters": {"threshold": self.threshold, "scale_floor": SCALE_FLOOR},
+        }
         return self
 
     def score(self, rows: Iterable[Mapping[str, object]]) -> list[dict[str, object]]:
@@ -133,6 +157,9 @@ class StatisticalBaseline:
                     "is_anomaly": anomaly_score >= self.threshold,
                     "top_feature": top_feature,
                     "top_feature_z_score": contributions[top_feature],
+                    "model": self._metadata["model_name"],
+                    "model_version": self._metadata["model_version"],
+                    "model_metadata": self.metadata,
                 }
             )
             results.append(result)
