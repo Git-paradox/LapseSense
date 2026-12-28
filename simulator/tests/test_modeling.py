@@ -84,6 +84,9 @@ class IsolationForestTests(unittest.TestCase):
         metadata["features"].append("tampered")
         self.assertNotIn("tampered", detector.metadata["features"])
         self.assertEqual(results[1]["fault"], "OVERHEATING")
+        self.assertIn("temperature_c_mean", results[1]["feature_contributions"])
+        self.assertEqual(results[1]["top_feature"], "temperature_c_mean")
+        self.assertGreater(abs(results[1]["top_feature_contribution"]), 0)
         self.assertGreater(results[1]["anomaly_score"], results[0]["anomaly_score"])
 
     def test_validates_configuration_and_nonfinite_features(self):
