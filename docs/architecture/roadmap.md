@@ -65,14 +65,16 @@ Goal: build a coherent monitoring experience.
 - [x] Add per-machine Server-Sent Events for newly persisted telemetry, with keep-alives and disconnect cleanup.
 - [x] Add 1-hour, 6-hour, 24-hour, and 7-day history range controls and a simulator fault timeline.
 - [ ] Add richer multi-sensor charts.
-- [ ] Add alerts inbox and maintenance work orders.
+- [ ] Add dashboard alerts inbox and maintenance work orders.
 - [ ] Add server-side filters and pagination.
 Exit: user can monitor a running factory, inspect history, and track an alert.
 
 ## Phase 6 — AI maintenance assistant
 Goal: provide grounded diagnostic assistance.
-- Retrieve only actual telemetry, alerts, model outputs, and maintenance history.
-- Show evidence and time windows for every diagnosis.
+- [x] Define a versioned prediction ingestion contract and persist model outputs with model metadata and feature explanations.
+- [x] Expose a read-only alert feed containing anomalous predictions, filtered by machine and bounded result count.
+- [ ] Connect the analytics runner/worker to the prediction ingestion API.
+- [ ] Add evidence and time windows for every diagnosis using actual telemetry, model outputs, alerts, and maintenance history.
 - Separate simulated facts from generated interpretation.
 - Never issue physical machine commands.
 - Evaluate hallucination, unsupported claims, and stale context.
