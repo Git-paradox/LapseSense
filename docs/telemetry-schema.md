@@ -56,6 +56,21 @@ Use `--replay` with a fixed machine configuration and seed to reproduce the comp
 
 Without `--replay`, run IDs, event IDs, and timestamps retain their normal per-run behaviour.
 
+## Labelled dataset export
+
+The simulator can export a deterministic, multi-machine CSV dataset directly from virtual factory profiles. Each row is one machine event for one tick; the output contains schema and event identity, timestamp, sequence, operating state, flattened sensor fields, and the simulator's ground-truth fault label. An empty `fault` CSV cell means no fault was injected for that event. `BEARING_WEAR` and `OVERHEATING` identify active injected faults; these labels are not model predictions.
+
+Example:
+
+```bash
+cd simulator
+python -m lapsesense_sim --dataset-csv ./data/factory.csv --count 100 --machine-count 3 --fault bearing_wear --seed 42
+```
+
+The command writes 300 rows (100 ticks for each of 3 machines). The destination directory must already exist. Dataset export always uses deterministic replay, including when `--replay` is omitted, so the same profiles, tick count, seed, and interval produce byte-for-byte repeatable output. `--interval` and `--speed` define the simulated timestamp spacing; they do not add a wall-clock delay during export. The Python API is `export_labelled_dataset(path, profiles, ticks, seed=0, replay_interval=1.0)` in `lapsesense_sim.dataset`.
+
+Use separate columns or records for future analytics predictions, including model/version metadata. Never overwrite the simulator's `fault` ground truth with a predicted class.
+
 ## Fault labels: ground truth, not prediction
 
 - `null`: no fault injected.

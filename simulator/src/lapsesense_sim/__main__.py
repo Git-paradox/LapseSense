@@ -5,6 +5,8 @@ import json
 import sys
 import time
 
+from .dataset import export_labelled_dataset
+from .factory import MachineProfile
 from .machine import VirtualMachine
 from .publisher import telemetry_topic
 
@@ -32,7 +34,7 @@ def build_parser():
     )
     parser.add_argument(
         "--count", type=int, default=0,
-        help="Telemetry events per machine; 0 runs continuously",
+        help="Telemetry events per machine; 0 runs continuously (dataset mode requires a positive value)",
     )
     parser.add_argument("--interval", type=float, default=1.0)
     parser.add_argument(
@@ -42,6 +44,12 @@ def build_parser():
     parser.add_argument(
         "--replay", action="store_true",
         help="Use deterministic run/event IDs and timestamps for repeatable output",
+    )
+    parser.add_argument(
+        "--dataset-csv",
+        default=None,
+        metavar="PATH",
+        help="Export a deterministic labelled CSV dataset instead of streaming telemetry",
     )
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument(
@@ -107,6 +115,44 @@ def main():
         parser.error("--broker-port must be between 1 and 65535")
     if args.topic and args.machine_count != 1:
         parser.error("--topic can only be used with --machine-count 1")
+    if args.dataset_csv and args.count < 1:
+        parser.error("--dataset-csv requires --count greater than 0")
+    if args.dataset_csv and args.transport != "stdout":
+        parser.error("--dataset-csv cannot be combined with --transport=mqtt")
+
+    if args.dataset_csv:
+        if args.machine_count < 1 or args.machine_count > 100:
+            parser.error("--machine-count must be between 1 and 100")
+        if args.machine_count == 1:
+            machine_ids = [args.machine_id]
+        else:
+            if not args.machine_id_prefix or not args.machine_id_prefix.strip():
+                parser.error("--machine-id-prefix must be non-empty")
+            machine_ids = [
+                f"{args.machine_id_prefix}-{index:03d}"
+                for index in range(1, args.machine_count + 1)
+            ]
+        profiles = [
+            MachineProfile(machine_id=machine_id, fault=args.fault)
+            for machine_id in machine_ids
+        ]
+        try:
+            row_count = export_labelled_dataset(
+                args.dataset_csv,
+                profiles,
+                ticks=args.count,
+                seed=0 if args.seed is None else args.seed,
+                replay_interval=args.interval / args.speed,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"Could not export dataset: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"Exported {row_count} labelled rows for {len(profiles)} machines "
+            f"across {args.count} ticks to {args.dataset_csv}",
+            flush=True,
+        )
+        return 0
 
     try:
         machines = create_machines(args)
