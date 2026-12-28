@@ -83,6 +83,14 @@ func TestSaveIsDurablyIdempotent(t *testing.T) {
 		t.Fatalf("stored rows = %d, want 1", count)
 	}
 
+	_, err = store.pool.Exec(ctx, "DELETE FROM telemetry_events WHERE machine_id = $1", machineID)
+	if err != nil {
+		t.Fatalf("clean up test telemetry: %v", err)
+	}
+	_, err = store.pool.Exec(ctx, "DELETE FROM simulation_runs WHERE machine_id = $1", machineID)
+	if err != nil {
+		t.Fatalf("clean up test runs: %v", err)
+	}
 	_, err = store.pool.Exec(ctx, "DELETE FROM machines WHERE machine_id = $1", machineID)
 	if err != nil {
 		t.Fatalf("clean up test machine: %v", err)
