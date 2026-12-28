@@ -56,7 +56,7 @@ We begin with a modular architecture rather than premature microservices. Compon
 ```text
 LapseSense/
 ├── simulator/
-│   ├── src/forgesense_sim/
+│   ├── src/lapsesense_sim/
 │   │   ├── __init__.py
 │   │   ├── __main__.py
 │   │   └── machine.py
@@ -68,7 +68,7 @@ LapseSense/
 └── README.md
 ```
 
-The Python package directory retains the import name `forgesense_sim` temporarily to avoid unnecessary churn in the first implementation. The product and repository are named **LapseSense**. We can rename the internal package in a dedicated refactor.
+The Python package directory retains the import name `lapsesense_sim` temporarily to avoid unnecessary churn in the first implementation. The product and repository are named **LapseSense**. We can rename the internal package in a dedicated refactor.
 
 ## Requirements
 
@@ -80,34 +80,29 @@ The Python package directory retains the import name `forgesense_sim` temporaril
 From the repository root:
 
 ```bash
-python simulator/src -m
+python -m pip install -e simulator
+python -m lapsesense_sim --count 10
 ```
 
-The recommended invocation is:
-
-```bash
-PYTHONPATH=simulator/src python -m forgesense_sim --count 10
-```
-
-On Windows PowerShell:
+On Windows PowerShell, run the same commands from the repository root:
 
 ```powershell
-$env:PYTHONPATH = "simulator/src"
-python -m forgesense_sim --count 10
+python -m pip install -e .\simulator
+python -m lapsesense_sim --count 10
 ```
 
 ### Fault scenarios
 
 ```powershell
-python -m forgesense_sim --fault normal --count 30
-python -m forgesense_sim --fault bearing_wear --count 30
-python -m forgesense_sim --fault overheating --count 30
+python -m lapsesense_sim --fault normal --count 30
+python -m lapsesense_sim --fault bearing_wear --count 30
+python -m lapsesense_sim --fault overheating --count 30
 ```
 
 For reproducible output:
 
 ```powershell
-python -m forgesense_sim --seed 42 --count 10
+python -m lapsesense_sim --seed 42 --count 10
 ```
 
 Options:
