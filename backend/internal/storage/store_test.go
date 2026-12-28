@@ -143,18 +143,18 @@ func TestListTelemetryAppliesTimeRangeOrderingAndLimit(t *testing.T) {
 	base := time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
 	for index, offset := range []time.Duration{-time.Minute, 0, time.Minute, 2 * time.Minute} {
 		event := telemetry.Event{
-			SchemaVersion: 1,
-			EventID: testUUID(t),
-			RunID: runID,
-			MachineID: machineID,
-			Timestamp: base.Add(offset),
-			Sequence: uint64(index + 1),
+			SchemaVersion:  1,
+			EventID:        testUUID(t),
+			RunID:          runID,
+			MachineID:      machineID,
+			Timestamp:      base.Add(offset),
+			Sequence:       uint64(index + 1),
 			OperatingState: "RUNNING",
 			Sensors: telemetry.SensorReadings{
 				TemperatureC: 60 + float64(index),
 				VibrationMMS: 2,
-				RPM: 1400,
-				LoadPercent: 65,
+				RPM:          1400,
+				LoadPercent:  65,
 			},
 		}
 		if _, err := store.Save(ctx, event); err != nil {
