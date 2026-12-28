@@ -51,7 +51,7 @@ Goal: build measurable, explainable analytics.
 - [x] Add an Isolation Forest reference detector with run-level leakage-safe splitting.
 - [x] Use leakage-safe splits for classification.
 - [x] Report precision, recall, F1, false-alarm rate, and detection delay using held-out runs.
-- Version models and store prediction metadata.
+- [x] Version models and attach JSON-safe training/configuration metadata to every prediction.
 - Provide feature-level explanations and caveats.
 Exit: reproducible held-out evaluation report with baselines and limitations.
 
