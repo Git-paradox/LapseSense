@@ -24,7 +24,8 @@ func envOrDefault(key, fallback string) string {
 	return fallback
 }
 
-func main() {\n\tslog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	authMiddleware, err := api.NewAuthMiddleware(os.Getenv("OPERATOR_API_KEY"), os.Getenv("ANALYTICS_API_KEY"))
 	if err != nil {
 		log.Fatalf("configure API authentication: %v", err)
