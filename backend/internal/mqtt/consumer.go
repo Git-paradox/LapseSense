@@ -1,6 +1,7 @@
 package mqtt
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -12,12 +13,15 @@ import (
 
 const DefaultTopic = "lapsesense/v1/machines/+/telemetry"
 
-type Consumer struct {
-	client  paho.Client
-	tracker *telemetry.SequenceTracker
+type telemetryStore interface {
+	Save(context.Context, telemetry.Event) (bool, error)
 }
 
-func NewConsumer(brokerURL, clientID, topic string) (*Consumer, error) {
+type Consumer struct {
+	client paho.Client
+}
+
+func NewConsumer(brokerURL, clientID, topic string, store telemetryStore) (*Consumer, error) {
 	if brokerURL == "" {
 		return nil, fmt.Errorf("MQTT broker URL must not be empty")
 	}
@@ -27,17 +31,21 @@ func NewConsumer(brokerURL, clientID, topic string) (*Consumer, error) {
 	if topic == "" {
 		return nil, fmt.Errorf("MQTT topic must not be empty")
 	}
+	if store == nil {
+		return nil, fmt.Errorf("telemetry store must not be nil")
+	}
 
-	consumer := &Consumer{tracker: telemetry.NewSequenceTracker()}
+	consumer := &Consumer{}
 	options := paho.NewClientOptions().
 		AddBroker(brokerURL).
 		SetClientID(clientID).
 		SetAutoReconnect(true).
 		SetConnectRetry(true).
 		SetConnectRetryInterval(2 * time.Second).
+		SetAutoAckDisabled(true).
 		SetOnConnectHandler(func(client paho.Client) {
 			log.Printf("connected to MQTT broker %s", brokerURL)
-			token := client.Subscribe(topic, 1, consumer.handleMessage)
+			token := client.Subscribe(topic, 1, consumer.handleMessage(store))
 			token.Wait()
 			if token.Error() != nil {
 				log.Printf("MQTT subscription failed for %q: %v", topic, token.Error())
@@ -65,39 +73,35 @@ func (consumer *Consumer) Close() {
 	}
 }
 
-func (consumer *Consumer) handleMessage(_ paho.Client, message paho.Message) {
-	event, err := telemetry.Decode(message.Payload())
-	if err != nil {
-		log.Printf("rejected invalid telemetry topic=%q error=%v", message.Topic(), err)
-		return
-	}
-	if err := telemetry.ValidateTopic(message.Topic(), event); err != nil {
-		log.Printf("rejected telemetry with topic mismatch topic=%q error=%v", message.Topic(), err)
-		return
-	}
+func (consumer *Consumer) handleMessage(store telemetryStore) paho.MessageHandler {
+	return func(_ paho.Client, message paho.Message) {
+		event, err := telemetry.Decode(message.Payload())
+		if err != nil {
+			log.Printf("rejected invalid telemetry topic=%q error=%v", message.Topic(), err)
+			message.Ack()
+			return
+		}
+		if err := telemetry.ValidateTopic(message.Topic(), event); err != nil {
+			log.Printf("rejected telemetry with topic mismatch topic=%q error=%v", message.Topic(), err)
+			message.Ack()
+			return
+		}
 
-	status := consumer.tracker.Observe(event)
-	if status == telemetry.SequenceDuplicate {
-		log.Printf("duplicate telemetry ignored machine=%s run=%s event_id=%s",
-			event.MachineID, event.RunID, event.EventID)
-		return
-	}
-	if status == telemetry.SequenceGap || status == telemetry.SequenceOutOfOrder {
-		log.Printf("sequence anomaly machine=%s run=%s sequence=%d status=%s",
-			event.MachineID, event.RunID, event.Sequence, status)
-	}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
 
-	log.Printf(
-		"telemetry accepted event_id=%s machine=%s run=%s sequence=%d state=%s temperature_c=%.2f vibration_mm_s=%.3f rpm=%.2f load_percent=%.2f fault=%v",
-		event.EventID,
-		event.MachineID,
-		event.RunID,
-		event.Sequence,
-		event.OperatingState,
-		event.Sensors.TemperatureC,
-		event.Sensors.VibrationMMS,
-		event.Sensors.RPM,
-		event.Sensors.LoadPercent,
-		event.Fault,
-	)
+		inserted, err := store.Save(ctx, event)
+		if err != nil {
+			log.Printf("telemetry persistence failed event_id=%s machine=%s error=%v; leaving MQTT message unacknowledged",
+				event.EventID, event.MachineID, err)
+			return
+		}
+		if !inserted {
+			log.Printf("duplicate telemetry ignored event_id=%s machine=%s", event.EventID, event.MachineID)
+		} else {
+			log.Printf("telemetry persisted event_id=%s machine=%s run=%s sequence=%d",
+				event.EventID, event.MachineID, event.RunID, event.Sequence)
+		}
+		message.Ack()
+	}
 }

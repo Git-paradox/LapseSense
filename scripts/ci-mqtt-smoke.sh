@@ -16,12 +16,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Starting local Mosquitto broker..."
-docker compose -f "$ROOT_DIR/docker-compose.yml" up -d --wait mosquitto
+echo "Starting Mosquitto and PostgreSQL..."
+docker compose -f "$ROOT_DIR/docker-compose.yml" up -d --wait mosquitto postgres
+
+echo "Applying PostgreSQL schema..."
+docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres \
+  psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1 \
+  < "$BACKEND_DIR/migrations/000001_initial_telemetry.sql"
 
 echo "Starting Go ingestor..."
 (
   cd "$BACKEND_DIR"
+  DATABASE_URL="postgres://lapsesense:lapsesense_dev_only@127.0.0.1:5432/lapsesense?sslmode=disable" \
   MQTT_BROKER_URL="tcp://127.0.0.1:1883" go run ./cmd/ingestor
 ) >"$LOG_FILE" 2>&1 &
 INGESTOR_PID=$!
@@ -52,29 +58,35 @@ echo "Publishing telemetry from two virtual machines..."
   python -m lapsesense_sim --transport mqtt --machine-id MACHINE-002 --count 3 --interval 0.05 --seed 202
 )
 
-echo "Waiting for six telemetry events to be accepted..."
+echo "Waiting for six telemetry events to be persisted..."
 for attempt in $(seq 1 20); do
-  accepted_count="$(grep -c 'telemetry accepted event_id=' "$LOG_FILE" || true)"
-  if [[ "$accepted_count" -ge 6 ]]; then
+  persisted_count="$(docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres \
+    psql -U lapsesense -d lapsesense -Atc \
+    "SELECT COUNT(*) FROM telemetry_events WHERE machine_id IN ('MACHINE-001', 'MACHINE-002');" 2>/dev/null || true)"
+  if [[ "$persisted_count" == "6" ]]; then
     break
   fi
   sleep 1
 done
 
-accepted_count="$(grep -c 'telemetry accepted event_id=' "$LOG_FILE" || true)"
-if [[ "$accepted_count" -ne 6 ]]; then
+persisted_count="$(docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres \
+  psql -U lapsesense -d lapsesense -Atc \
+  "SELECT COUNT(*) FROM telemetry_events WHERE machine_id IN ('MACHINE-001', 'MACHINE-002');")"
+if [[ "$persisted_count" != "6" ]]; then
   cat "$LOG_FILE"
-  echo "Expected 6 accepted telemetry events, got $accepted_count." >&2
+  echo "Expected 6 persisted telemetry events, got $persisted_count." >&2
   exit 1
 fi
 
 for machine_id in MACHINE-001 MACHINE-002; do
-  machine_count="$(grep -c "telemetry accepted event_id=.*machine=$machine_id " "$LOG_FILE" || true)"
-  if [[ "$machine_count" -ne 3 ]]; then
+  machine_count="$(docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres \
+    psql -U lapsesense -d lapsesense -Atc \
+    "SELECT COUNT(*) FROM telemetry_events WHERE machine_id = '$machine_id';")"
+  if [[ "$machine_count" != "3" ]]; then
     cat "$LOG_FILE"
-    echo "Expected 3 accepted events for $machine_id, got $machine_count." >&2
+    echo "Expected 3 persisted events for $machine_id, got $machine_count." >&2
     exit 1
   fi
 done
 
-echo "MQTT end-to-end smoke test passed: 6 events accepted across 2 machines."
+echo "PostgreSQL-backed MQTT smoke test passed: 6 events persisted across 2 machines."
