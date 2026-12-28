@@ -19,7 +19,7 @@ The project is being developed incrementally as an educational engineering proje
 ### Planned milestones
 
 1. ~~MQTT publishing and Mosquitto infrastructure.~~ (implemented; local verification pending)
-2. Go ingestion service and telemetry validation.
+2. ~~Go ingestion service and telemetry validation.~~ (implemented; local verification pending)
 3. PostgreSQL persistence and schema migrations.
 4. Python signal processing and feature extraction.
 5. Anomaly detection and model evaluation.
@@ -183,6 +183,24 @@ From the repository root:
 ```powershell
 python -m unittest discover -s simulator/tests -v
 ```
+
+
+## Go ingestion service
+
+The first Go backend component subscribes to MQTT telemetry, validates the JSON event, and reports accepted readings. It also tracks per-machine sequence numbers in memory to identify duplicates, out-of-order events, and gaps.
+
+From the repository root in PowerShell:
+
+```powershell
+cd backend
+go mod tidy
+go test ./...
+go run ./cmd/ingestor
+```
+
+The service defaults to broker `tcp://127.0.0.1:1883` and topic `lapsesense/#`. Configure it with `MQTT_BROKER_URL`, `MQTT_TOPIC`, and `MQTT_CLIENT_ID`.
+
+At this stage the Go service validates and logs telemetry; it does not persist data. Sequence tracking is in-memory and resets on restart. PostgreSQL persistence and durable duplicate handling are planned for a later milestone.
 
 ## Telemetry contract
 
