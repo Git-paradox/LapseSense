@@ -5,16 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
 )
-
-type Store struct {
-	pool *pgxpool.Pool
-}
 
 type MachineSummary struct {
 	MachineID  string    `json:"machine_id"`
@@ -24,96 +18,20 @@ type MachineSummary struct {
 }
 
 type TelemetryRecord struct {
-	EventID        string                  `json:"event_id"`
-	SchemaVersion  int                     `json:"schema_version"`
-	RunID          string                  `json:"run_id"`
-	MachineID      string                  `json:"machine_id"`
-	Timestamp      time.Time               `json:"timestamp"`
-	IngestedAt     time.Time               `json:"ingested_at"`
-	Sequence       uint64                  `json:"sequence"`
-	OperatingState string                  `json:"operating_state"`
+	EventID        string                   `json:"event_id"`
+	SchemaVersion  int                      `json:"schema_version"`
+	RunID          string                   `json:"run_id"`
+	MachineID      string                   `json:"machine_id"`
+	Timestamp      time.Time                `json:"timestamp"`
+	IngestedAt     time.Time                `json:"ingested_at"`
+	Sequence       uint64                   `json:"sequence"`
+	OperatingState string                   `json:"operating_state"`
 	Sensors        telemetry.SensorReadings `json:"sensors"`
-	Fault          *string                 `json:"fault"`
-}
-
-func New(ctx context.Context, databaseURL string) (*Store, error) {
-	if databaseURL == "" {
-		return nil, fmt.Errorf("database URL must not be empty")
-	}
-	pool, err := pgxpool.New(ctx, databaseURL)
-	if err != nil {
-		return nil, fmt.Errorf("create PostgreSQL connection pool: %w", err)
-	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("ping PostgreSQL: %w", err)
-	}
-	return &Store{pool: pool}, nil
-}
-
-func (store *Store) Close() {
-	store.pool.Close()
+	Fault          *string                  `json:"fault"`
 }
 
 func (store *Store) Ping(ctx context.Context) error {
 	return store.pool.Ping(ctx)
-}
-
-// Save inserts one telemetry event atomically. It returns inserted=false when
-// event_id already exists, making redelivery safe across process restarts.
-func (store *Store) Save(ctx context.Context, event telemetry.Event) (inserted bool, err error) {
-	tx, err := store.pool.Begin(ctx)
-	if err != nil {
-		return false, fmt.Errorf("begin telemetry transaction: %w", err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	_, err = tx.Exec(ctx, `
-		INSERT INTO machines (machine_id)
-		VALUES ($1)
-		ON CONFLICT (machine_id) DO UPDATE SET last_seen_at = now()
-	`, event.MachineID)
-	if err != nil {
-		return false, fmt.Errorf("upsert machine: %w", err)
-	}
-
-	_, err = tx.Exec(ctx, `
-		INSERT INTO simulation_runs (run_id, machine_id, started_at)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (run_id) DO NOTHING
-	`, event.RunID, event.MachineID, event.Timestamp)
-	if err != nil {
-		return false, fmt.Errorf("upsert simulation run: %w", err)
-	}
-
-	tag, err := tx.Exec(ctx, `
-		INSERT INTO telemetry_events (
-			event_id, schema_version, run_id, machine_id, event_timestamp,
-			sequence, operating_state, temperature_c, vibration_mm_s, rpm,
-			load_percent, fault
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-		ON CONFLICT (event_id) DO NOTHING
-	`, event.EventID, event.SchemaVersion, event.RunID, event.MachineID,
-		event.Timestamp, event.Sequence, event.OperatingState,
-		event.Sensors.TemperatureC, event.Sensors.VibrationMMS,
-		event.Sensors.RPM, event.Sensors.LoadPercent, event.Fault)
-	if err != nil {
-		return false, fmt.Errorf("insert telemetry event: %w", err)
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return false, fmt.Errorf("commit telemetry transaction: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
-}
-
-func (store *Store) Count(ctx context.Context) (int64, error) {
-	var count int64
-	err := store.pool.QueryRow(ctx, "SELECT COUNT(*) FROM telemetry_events").Scan(&count)
-	return count, err
 }
 
 func (store *Store) ListMachines(ctx context.Context) ([]MachineSummary, error) {
@@ -181,5 +99,3 @@ func (store *Store) ListTelemetry(ctx context.Context, machineID string, from, t
 	}
 	return events, nil
 }
-
-var _ = pgx.ErrNoRows
