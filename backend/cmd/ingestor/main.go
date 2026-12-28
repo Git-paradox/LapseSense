@@ -23,6 +23,11 @@ func envOrDefault(key, fallback string) string {
 }
 
 func main() {
+	authMiddleware, err := api.NewAuthMiddleware(os.Getenv("OPERATOR_API_KEY"), os.Getenv("ANALYTICS_API_KEY"))
+	if err != nil {
+		log.Fatalf("configure API authentication: %v", err)
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
