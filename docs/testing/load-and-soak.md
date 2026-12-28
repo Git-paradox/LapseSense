@@ -19,7 +19,7 @@ From the repository root in PowerShell:
 python .\scripts\run_load_soak_test.py --duration-seconds 60 --machine-count 5 --interval-seconds 0.25 --concurrency 4 --output .\reports\load-test.json
 ```
 
-This produces 5 machines × 240 ticks = 1,200 expected MQTT events over approximately one minute, while four workers issue authenticated telemetry-history reads. The default per-worker request interval is two seconds (about two requests/second aggregate), intentionally below the default API token-bucket refill rate of 120 requests/minute. Adjust concurrency and request interval together if the API rate limit has been deliberately changed.
+This produces 5 machines × 240 ticks = 1,200 expected MQTT events over approximately one minute, while four workers issue authenticated telemetry-history reads. The default per-worker request interval is three seconds (about 80 requests/minute aggregate with four workers), leaving headroom under the default API token-bucket refill rate of 120 requests/minute for baseline and final verification calls. Keep aggregate polling below the configured limit; adjust concurrency and request interval together if the API rate limit has been deliberately changed.
 
 The script waits up to 30 seconds after publishing for asynchronous MQTT persistence to finish. A successful run requires the simulator to exit successfully, every expected event to be present in PostgreSQL as reported by the API, and every measured/final API request to return HTTP 200.
 
