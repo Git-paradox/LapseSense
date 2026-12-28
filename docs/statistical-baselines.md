@@ -26,7 +26,7 @@ Minimum and maximum are not used in this first baseline.
 
 For each scored window, the detector calculates absolute z-scores and uses the
 largest as `anomaly_score`. It returns `is_anomaly`, `top_feature`, and
-`top_feature_z_score` so a result can be inspected. The default threshold is
+`top_feature_z_score`, and a `feature_contributions` mapping containing the\nabsolute z-score for every feature so a result can be inspected. The default threshold is
 3.0 and can be changed explicitly.
 
 ## Evaluation discipline
