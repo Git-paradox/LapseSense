@@ -142,3 +142,10 @@ assignment. Completion sets `completed_at`; reopening or cancelling clears
 that timestamp. The source prediction remains unchanged. Work orders are
 operational records for the synthetic digital twin and are not dispatched to
 physical equipment or external maintenance systems.
+
+
+## Alert evidence context
+
+`GET /api/v1/alerts/{prediction_id}/evidence` returns the stored anomaly alert, its exact telemetry evidence window, the source telemetry records for that run, and any linked maintenance work order. The current worker scores eight-event rolling windows; the endpoint therefore returns up to the eight latest source events in the same machine/run at or before the prediction timestamp, ordered by sequence. The response includes the actual window start/end timestamps and sensor values.
+
+The evidence response intentionally excludes the simulator `fault` field. That field is synthetic ground truth used for training/evaluation and is not an observed sensor measurement or diagnostic evidence. A missing telemetry window is represented by an empty telemetry list and a null window; the API does not fabricate measurements. A missing alert returns 404. The endpoint is read-only and does not generate a diagnosis or issue machine commands.
