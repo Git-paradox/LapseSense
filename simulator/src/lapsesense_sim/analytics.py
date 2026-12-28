@@ -24,9 +24,14 @@ METADATA_COLUMNS = (
     "fault",
 )
 STATISTICS = ("mean", "variance", "rms", "min", "max", "trend")
+FREQUENCY_COLUMNS = (
+    "vibration_dominant_frequency_hz",
+    "vibration_spectral_centroid_hz",
+    "vibration_spectral_energy",
+)
 FEATURE_COLUMNS = METADATA_COLUMNS + tuple(
     f"{sensor}_{stat}" for sensor in SENSOR_COLUMNS for stat in STATISTICS
-)
+) + FREQUENCY_COLUMNS
 
 
 def _finite_number(value: object, field: str) -> float:
@@ -39,10 +44,54 @@ def _finite_number(value: object, field: str) -> float:
     return number
 
 
+
+def _vibration_frequency_features(
+    values: list[float], sample_rate_hz: float
+) -> tuple[float, float, float]:
+    """Return dominant frequency, spectral centroid, and normalized energy.
+
+    A demeaned Hann-windowed one-sided DFT is used. DC is excluded from the
+    frequency estimates. Windows shorter than four samples return zeros because
+    they do not provide a useful frequency estimate.
+    """
+    count = len(values)
+    if count < 4:
+        return 0.0, 0.0, 0.0
+
+    mean = sum(values) / count
+    windowed = [
+        (value - mean) * (0.5 - 0.5 * math.cos(2 * math.pi * index / (count - 1)))
+        for index, value in enumerate(values)
+    ]
+    magnitudes: list[tuple[float, float]] = []
+    for frequency_bin in range(1, count // 2 + 1):
+        real = sum(
+            value * math.cos(2 * math.pi * frequency_bin * index / count)
+            for index, value in enumerate(windowed)
+        )
+        imaginary = -sum(
+            value * math.sin(2 * math.pi * frequency_bin * index / count)
+            for index, value in enumerate(windowed)
+        )
+        magnitude = math.hypot(real, imaginary)
+        frequency = frequency_bin * sample_rate_hz / count
+        magnitudes.append((frequency, magnitude))
+
+    total_magnitude = sum(magnitude for _, magnitude in magnitudes)
+    dominant = max(magnitudes, key=lambda item: item[1])[0] if total_magnitude else 0.0
+    centroid = (
+        sum(frequency * magnitude for frequency, magnitude in magnitudes) / total_magnitude
+        if total_magnitude else 0.0
+    )
+    energy = sum(value * value for value in windowed) / (count * count)
+    return dominant, centroid, energy
+
+
 def extract_rolling_features(
     rows: Iterable[Mapping[str, object]],
     window_size: int,
     stride: int = 1,
+    sample_rate_hz: float = 1.0,
 ) -> list[dict[str, object]]:
     """Return complete rolling windows, independently per machine and run.
 
@@ -55,6 +104,9 @@ def extract_rolling_features(
         raise ValueError("window_size must be at least 1")
     if stride < 1:
         raise ValueError("stride must be at least 1")
+    sample_rate_hz = _finite_number(sample_rate_hz, "sample_rate_hz")
+    if sample_rate_hz <= 0:
+        raise ValueError("sample_rate_hz must be positive")
 
     grouped: dict[tuple[str, str], list[dict[str, object]]] = defaultdict(list)
     required = set(IDENTITY_COLUMNS) | set(SENSOR_COLUMNS) | {"operating_state"}
@@ -136,6 +188,16 @@ def extract_rolling_features(
                         f"{sensor}_trend": trend,
                     }
                 )
+            dominant, centroid, energy = _vibration_frequency_features(
+                [float(event["vibration_mm_s"]) for event in window], sample_rate_hz
+            )
+            result.update(
+                {
+                    "vibration_dominant_frequency_hz": dominant,
+                    "vibration_spectral_centroid_hz": centroid,
+                    "vibration_spectral_energy": energy,
+                }
+            )
             output.append(result)
     return output
 
@@ -145,13 +207,14 @@ def extract_csv_features(
     output_path: str | Path,
     window_size: int,
     stride: int = 1,
+    sample_rate_hz: float = 1.0,
 ) -> int:
     """Read a labelled simulator CSV, write rolling features, and return rows."""
     with Path(input_path).open(newline="", encoding="utf-8") as source_file:
         reader = csv.DictReader(source_file)
         if reader.fieldnames is None:
             raise ValueError("input CSV must contain a header")
-        features = extract_rolling_features(reader, window_size, stride)
+        features = extract_rolling_features(reader, window_size, stride, sample_rate_hz)
 
     destination = Path(output_path)
     with destination.open("w", newline="", encoding="utf-8") as output_file:
