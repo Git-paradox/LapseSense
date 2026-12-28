@@ -224,6 +224,9 @@ func TestDashboardCORSAllowsPredictionPOST(t *testing.T) {
 	if !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "POST") || !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "PATCH") {
 		t.Fatalf("allowed methods = %q, want POST", response.Header().Get("Access-Control-Allow-Methods"))
 	}
+	if !strings.Contains(response.Header().Get("Access-Control-Allow-Headers"), "Authorization") {
+		t.Fatalf("allowed headers = %q, want Authorization", response.Header().Get("Access-Control-Allow-Headers"))
+	}
 }
 
 func TestUpdateAlertLifecycle(t *testing.T) {
