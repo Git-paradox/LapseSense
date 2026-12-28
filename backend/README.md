@@ -57,7 +57,7 @@ Copy the operator value into `frontend/.env.local` as `VITE_OPERATOR_API_KEY`. K
 | Method and path | Purpose |
 |---|---|
 | `GET /healthz` | Process liveness |
-| `GET /readyz` | PostgreSQL readiness |
+| `GET /readyz` | PostgreSQL readiness |\n| `GET /metrics` | Prometheus-compatible HTTP request metrics (local-only) |
 | `GET /api/v1/machines` | Searchable, paginated machine inventory and event counts |
 | `GET /api/v1/machines/{machineID}/telemetry` | Time-filtered, paginated telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
