@@ -52,9 +52,9 @@ docker compose up -d --build backend prometheus grafana
 docker compose ps
 ```
 
-Open the API at http://127.0.0.1:8080, Prometheus at http://127.0.0.1:9090, and Grafana at http://127.0.0.1:3000. Sign in to Grafana as admin using the generated GRAFANA_ADMIN_PASSWORD. The provisioned LapseSense - Backend Overview dashboard shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health. Prometheus scrapes backend:8080 over the internal Compose network. All published ports are bound to host loopback.
+Open the API at http://127.0.0.1:8080, Prometheus at http://127.0.0.1:9090, Grafana at http://127.0.0.1:3000, and Jaeger at http://127.0.0.1:16686. Sign in to Grafana as admin using the generated GRAFANA_ADMIN_PASSWORD. The provisioned LapseSense - Backend Overview dashboard shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health. Prometheus scrapes backend:8080 over the internal Compose network. All published ports are bound to host loopback.
 
-The dashboard uses the current process-local HTTP counters and cumulative duration. It does not show percentile latency, database timings, MQTT throughput, or distributed traces. Backend restarts reset its counters; Prometheus retains samples already scraped in its named volume. This stack is for local development and demonstration only.
+HTTP server spans are exported over OTLP gRPC to Jaeger. PostgreSQL spans are created by the pgx instrumentation, and MQTT persistence is represented by a processing span. W3C Trace Context is extracted from incoming HTTP requests. Request logs include trace and span IDs when a valid span exists. The health, readiness, and metrics endpoints are excluded from tracing to avoid noisy low-value spans. No authorization headers, request bodies, or SQL parameter values are deliberately added as span attributes. Backend restarts reset its counters; Prometheus retains samples already scraped in its named volume. This stack is for local development and demonstration only.
 
 ## Configuration
 
@@ -66,7 +66,7 @@ The dashboard uses the current process-local HTTP counters and cumulative durati
 - `OPERATOR_API_KEY`: required bearer credential for dashboard reads and operator workflow changes.
 - `ANALYTICS_API_KEY`: required, distinct bearer credential for machine inventory/telemetry reads and prediction submission.
 - `API_RATE_LIMIT_PER_MINUTE`: API request refill rate per source IP; defaults to `120`.
-- `API_RATE_LIMIT_BURST`: initial token-bucket burst per source IP; defaults to `30`.
+- `API_RATE_LIMIT_BURST`: initial token-bucket burst per source IP; defaults to `30`.\n- `OTEL_SERVICE_NAME`: OpenTelemetry service identity; defaults to `lapsesense-backend`.\n- `OTEL_EXPORTER_OTLP_ENDPOINT`: OTLP gRPC collector host and port. Empty disables exporting; Compose sets `jaeger:4317`.
 
 ## HTTP API
 

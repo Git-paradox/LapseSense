@@ -59,7 +59,7 @@ LapseSense/
 │   ├── internal/
 │   └── migrations/
 ├── frontend/                  # React + TypeScript + Vite dashboard
-├── infrastructure/            # Local Mosquitto configuration
+├── infrastructure/            # Mosquitto, Prometheus and Grafana configuration
 ├── docs/                      # Architecture, telemetry and model docs
 ├── scripts/                   # Reproducible model evaluation runner
 └── docker-compose.yml         # Local PostgreSQL and Mosquitto
@@ -129,7 +129,7 @@ docker compose ps
 
 Wait for the backend to report healthy. The API listens at http://127.0.0.1:8080, Prometheus at http://127.0.0.1:9090, and Grafana at http://127.0.0.1:3000. Sign in to Grafana as `admin` with the generated `GRAFANA_ADMIN_PASSWORD`, then open the provisioned **LapseSense - Backend Overview** dashboard.
 
-Prometheus scrapes the backend over the internal Compose network every 15 seconds. All published ports are bound to host loopback. The dashboard currently shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health; it does not report percentile latency, database/MQTT metrics, or distributed traces.
+Prometheus scrapes the backend over the internal Compose network every 15 seconds. All published ports are bound to host loopback. The dashboard currently shows HTTP request rate by route, average request duration, HTTP 5xx rate, and backend scrape health. Jaeger provides distributed trace search at http://127.0.0.1:16686.
 
 Verify backend readiness:
 
@@ -200,7 +200,7 @@ This preserves PostgreSQL and Mosquitto data in Docker volumes. To intentionally
 
 ## Local observability stack
 
-The Compose stack now includes the containerized Go backend, Prometheus, and Grafana in addition to PostgreSQL and Mosquitto. After applying the database migrations, generate credentials and start the services:
+The Compose stack includes the containerized Go backend, Prometheus, Grafana, and Jaeger in addition to PostgreSQL and Mosquitto. After applying the database migrations, generate credentials and start the services:
 
 ```powershell
 $env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
@@ -212,7 +212,7 @@ docker compose ps
 
 Open Grafana at http://127.0.0.1:3000 (username admin and the generated GRAFANA_ADMIN_PASSWORD), Prometheus at http://127.0.0.1:9090, and the API at http://127.0.0.1:8080. The provisioned LapseSense - Backend Overview dashboard includes HTTP request rate by route, average request duration, 5xx rate, and backend scrape health. Prometheus scrapes the backend over the internal Compose network. All published ports are loopback-bound.
 
-Metrics currently cover HTTP request counts and cumulative duration only; they do not provide percentile latency, database/MQTT metrics, or distributed traces. Backend counters reset on restart, while Prometheus retains scraped history in its volume. This is a local development/demo stack, not a production deployment.
+HTTP metrics currently cover request counts and cumulative duration only; they do not provide percentile latency or MQTT throughput. OpenTelemetry exports HTTP, PostgreSQL, and MQTT persistence spans to Jaeger. Backend counters reset on restart, while Prometheus retains scraped history in its volume. Jaeger is configured as a local all-in-one trace viewer with ephemeral storage, not durable production trace storage. This is a local development/demo stack, not a production deployment.
 
 ## Run the simulator by itself
 

@@ -87,7 +87,8 @@ Exit: summaries cite source events and do not invent measurements.
 - [x] Add API key authentication and role-based authorization: operator reads/workflow writes and analytics-scoped telemetry reads and prediction ingestion; require credentials at startup.
 - [x] Rate and input-size limits: configurable per-source-IP token bucket, bounded client tracking, 16 KiB request headers, 64 KiB prediction bodies, and 8 KiB alert/work-order mutation bodies with HTTP 413 responses.
 - [x] Backend observability foundation: JSON structured request logs, server-generated request IDs, and Prometheus-compatible HTTP request counters/duration endpoint.
-- [x] Provision Prometheus scraping and persistent local metrics, plus a Grafana HTTP observability dashboard (distributed tracing remains outstanding).
+- [x] Provision Prometheus scraping and persistent local metrics, plus a Grafana HTTP observability dashboard.
+- [x] Add OpenTelemetry HTTP, PostgreSQL, and MQTT persistence spans exported via OTLP to local Jaeger, with trace IDs correlated in structured request logs.
 - Load and soak tests.
 - CI quality gates and dependency scanning.
 - Reproducible deployment and backup/restore documentation.

@@ -48,6 +48,8 @@ services:
       ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-}
       API_RATE_LIMIT_PER_MINUTE: ${API_RATE_LIMIT_PER_MINUTE:-120}
       API_RATE_LIMIT_BURST: ${API_RATE_LIMIT_BURST:-30}
+      OTEL_SERVICE_NAME: lapsesense-backend
+      OTEL_EXPORTER_OTLP_ENDPOINT: jaeger:4317
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -55,12 +57,23 @@ services:
         condition: service_healthy
       mosquitto:
         condition: service_healthy
+      jaeger:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/healthz >/dev/null 2>&1"]
       interval: 10s
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.65.0
+    container_name: lapsesense-jaeger
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
 
   prometheus:
     image: prom/prometheus:v3.2.1
