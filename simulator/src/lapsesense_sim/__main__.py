@@ -15,13 +15,24 @@ def build_parser():
     )
     parser.add_argument("--machine-id", default="MACHINE-001")
     parser.add_argument(
+        "--machine-count",
+        type=int,
+        default=1,
+        help="Number of virtual machines to simulate (default: 1)",
+    )
+    parser.add_argument(
+        "--machine-id-prefix",
+        default="MACHINE",
+        help="Prefix used for generated fleet IDs, e.g. MACHINE-001",
+    )
+    parser.add_argument(
         "--fault",
         choices=["normal", "bearing_wear", "overheating"],
         default="normal",
     )
     parser.add_argument(
         "--count", type=int, default=0,
-        help="Number of readings; 0 runs continuously",
+        help="Telemetry events per machine; 0 runs continuously",
     )
     parser.add_argument("--interval", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=None)
@@ -36,11 +47,34 @@ def build_parser():
     parser.add_argument(
         "--topic",
         default=None,
-        help="Override the machine-specific MQTT topic",
+        help="Override the MQTT topic (single-machine runs only)",
     )
     parser.add_argument("--client-id", default="lapsesense-simulator")
     parser.add_argument("--qos", type=int, choices=[0, 1, 2], default=1)
     return parser
+
+
+def create_machines(args):
+    """Build a deterministic fleet with independent machine state and run IDs."""
+    if args.machine_count < 1 or args.machine_count > 100:
+        raise ValueError("--machine-count must be between 1 and 100")
+    if args.machine_count == 1:
+        machine_ids = [args.machine_id]
+    else:
+        if not args.machine_id_prefix or not args.machine_id_prefix.strip():
+            raise ValueError("--machine-id-prefix must be non-empty")
+        machine_ids = [
+            f"{args.machine_id_prefix}-{index:03d}"
+            for index in range(1, args.machine_count + 1)
+        ]
+
+    machines = []
+    for index, machine_id in enumerate(machine_ids):
+        seed = None if args.seed is None else args.seed + index
+        machines.append(
+            VirtualMachine(machine_id=machine_id, fault=args.fault, seed=seed)
+        )
+    return machines
 
 
 def main():
@@ -53,49 +87,55 @@ def main():
         parser.error("--interval must be positive")
     if not 1 <= args.broker_port <= 65535:
         parser.error("--broker-port must be between 1 and 65535")
+    if args.topic and args.machine_count != 1:
+        parser.error("--topic can only be used with --machine-count 1")
 
     try:
-        topic = args.topic or telemetry_topic(args.machine_id)
+        machines = create_machines(args)
+        topics = {
+            machine.machine_id: args.topic or telemetry_topic(machine.machine_id)
+            for machine in machines
+        }
     except ValueError as exc:
         parser.error(str(exc))
 
-    machine = VirtualMachine(
-        machine_id=args.machine_id,
-        fault=args.fault,
-        seed=args.seed,
-    )
-
-    publisher = None
+    publishers = {}
     if args.transport == "mqtt":
         from .publisher import MQTTTelemetryPublisher
 
         try:
-            publisher = MQTTTelemetryPublisher(
-                host=args.broker_host,
-                port=args.broker_port,
-                topic=topic,
-                client_id=args.client_id,
-                qos=args.qos,
-            )
+            for index, machine in enumerate(machines):
+                publishers[machine.machine_id] = MQTTTelemetryPublisher(
+                    host=args.broker_host,
+                    port=args.broker_port,
+                    topic=topics[machine.machine_id],
+                    client_id=f"{args.client_id}-{index + 1}",
+                    qos=args.qos,
+                )
         except Exception as exc:
+            for publisher in publishers.values():
+                publisher.close()
             print(f"Could not connect to MQTT broker: {exc}", file=sys.stderr)
             return 1
 
     generated = 0
     try:
         while args.count == 0 or generated < args.count:
-            reading = machine.update()
+            for machine in machines:
+                reading = machine.update()
+                publisher = publishers.get(machine.machine_id)
 
-            if publisher is None:
-                print(json.dumps(reading), flush=True)
-            else:
-                publisher.publish(reading)
-                print(
-                    f"Published {reading['machine_id']} "
-                    f"sequence={reading['sequence']} event_id={reading['event_id']} "
-                    f"to {topic}",
-                    flush=True,
-                )
+                if publisher is None:
+                    print(json.dumps(reading), flush=True)
+                else:
+                    publisher.publish(reading)
+                    print(
+                        f"Published {reading['machine_id']} "
+                        f"sequence={reading['sequence']} "
+                        f"event_id={reading['event_id']} "
+                        f"to {topics[machine.machine_id]}",
+                        flush=True,
+                    )
 
             generated += 1
             if args.count == 0 or generated < args.count:
@@ -103,7 +143,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        if publisher is not None:
+        for publisher in publishers.values():
             publisher.close()
 
     return 0
