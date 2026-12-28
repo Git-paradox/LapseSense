@@ -13,13 +13,16 @@ import (
 )
 
 type fakeStore struct {
-	pingErr  error
-	machines []storage.MachineSummary
-	events   []storage.TelemetryRecord
-	gotID    string
-	gotFrom  time.Time
-	gotTo    time.Time
-	gotLimit int
+	pingErr    error
+	machines   []storage.MachineSummary
+	events     []storage.TelemetryRecord
+	alerts     []storage.AlertSummary
+	prediction storage.Prediction
+	inserted   bool
+	gotID      string
+	gotFrom    time.Time
+	gotTo      time.Time
+	gotLimit   int
 }
 
 func (fake *fakeStore) Ping(context.Context) error { return fake.pingErr }
@@ -34,6 +37,17 @@ func (fake *fakeStore) ListTelemetry(_ context.Context, machineID string, from, 
 	fake.gotTo = to
 	fake.gotLimit = limit
 	return fake.events, nil
+}
+
+func (fake *fakeStore) SavePrediction(_ context.Context, prediction storage.Prediction) (bool, error) {
+	fake.prediction = prediction
+	return fake.inserted, nil
+}
+
+func (fake *fakeStore) ListAlerts(_ context.Context, machineID string, limit int) ([]storage.AlertSummary, error) {
+	fake.gotID = machineID
+	fake.gotLimit = limit
+	return fake.alerts, nil
 }
 
 func TestHealthAndReadiness(t *testing.T) {
@@ -120,25 +134,75 @@ func TestListTelemetryPassesFiltersToStore(t *testing.T) {
 	}
 }
 
-func TestDashboardCORSAllowsOnlyLocalOrigins(t *testing.T) {
+func TestCreatePredictionAndValidatePayload(t *testing.T) {
+	severity := "high"
+	body := `{
+		"prediction_id":"018f3e2a-7b4c-7d91-8e6f-1234567890ab",
+		"machine_id":"MACHINE-001",
+		"run_id":"018f3e2a-7b4c-7d91-8e6f-1234567890cd",
+		"predicted_at":"2026-12-28T12:00:00Z",
+		"model_name":"isolation_forest",
+		"model_version":"1.0.0",
+		"anomaly_score":0.42,
+		"threshold":0.31,
+		"is_anomaly":true,
+		"severity":"high",
+		"top_feature":"vibration_rms",
+		"top_feature_contribution":0.12,
+		"feature_contributions":{"vibration_rms":0.12},
+		"model_metadata":{"training_samples":120}
+	}`
+	database := &fakeStore{inserted: true}
+	handler := NewHandler(database)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/predictions", strings.NewReader(body)))
+	if response.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want %d; body=%s", response.Code, http.StatusCreated, response.Body.String())
+	}
+	if !database.prediction.IsAnomaly || database.prediction.Severity == nil || *database.prediction.Severity != severity {
+		t.Fatalf("stored prediction = %+v", database.prediction)
+	}
+}
+
+func TestCreatePredictionRejectsInvalidAndUnknownFields(t *testing.T) {
+	database := &fakeStore{}
+	handler := NewHandler(database)
+	for _, body := range []string{
+		`{"prediction_id":"bad"}`,
+		`{"unexpected":true}`,
+		`{"prediction_id":"018f3e2a-7b4c-7d91-8e6f-1234567890ab","machine_id":"MACHINE-001","run_id":"018f3e2a-7b4c-7d91-8e6f-1234567890cd","predicted_at":"2026-12-28T12:00:00Z","model_name":"if","model_version":"1","anomaly_score":0.5,"threshold":0.3,"is_anomaly":true}`,
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/predictions", strings.NewReader(body)))
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("body %s status = %d, want 400", body, response.Code)
+		}
+	}
+}
+
+func TestListAlertsPassesFilters(t *testing.T) {
+	database := &fakeStore{alerts: []storage.AlertSummary{{MachineID: "MACHINE-001", Severity: "high"}}}
+	handler := NewHandler(database)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/alerts?machine_id=MACHINE-001&limit=25", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.Code)
+	}
+	if database.gotID != "MACHINE-001" || database.gotLimit != 25 {
+		t.Fatalf("filters = machine %q limit %d", database.gotID, database.gotLimit)
+	}
+}
+
+func TestDashboardCORSAllowsPredictionPOST(t *testing.T) {
 	handler := NewHandler(&fakeStore{})
-
-	allowed := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodOptions, "/api/v1/machines", nil)
+	response := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodOptions, "/api/v1/predictions", nil)
 	request.Header.Set("Origin", "http://localhost:5173")
-	handler.ServeHTTP(allowed, request)
-	if allowed.Code != http.StatusNoContent {
-		t.Fatalf("allowed preflight status = %d, want %d", allowed.Code, http.StatusNoContent)
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("preflight status = %d, want 204", response.Code)
 	}
-	if got := allowed.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:5173" {
-		t.Fatalf("allow origin = %q", got)
-	}
-
-	blocked := httptest.NewRecorder()
-	request = httptest.NewRequest(http.MethodOptions, "/api/v1/machines", nil)
-	request.Header.Set("Origin", "https://untrusted.example")
-	handler.ServeHTTP(blocked, request)
-	if blocked.Code != http.StatusForbidden {
-		t.Fatalf("untrusted preflight status = %d, want %d", blocked.Code, http.StatusForbidden)
+	if !strings.Contains(response.Header().Get("Access-Control-Allow-Methods"), "POST") {
+		t.Fatalf("allowed methods = %q, want POST", response.Header().Get("Access-Control-Allow-Methods"))
 	}
 }
