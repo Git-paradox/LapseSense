@@ -14,9 +14,9 @@ LapseSense is a software-only industrial monitoring and predictive-maintenance p
 - **Persistence:** PostgreSQL storage with durable event deduplication and machine/run history.
 - **HTTP API:** liveness/readiness, machine inventory, bounded time-range telemetry queries, per-machine Server-Sent Events (SSE), prediction ingestion and a read-only alert feed.
 - **Analytics:** rolling statistical and frequency-domain features, statistical baseline, Isolation Forest, feature-level diagnostic explanations, model metadata and a leakage-safe held-out evaluation runner.
-- **Dashboard:** React + TypeScript factory overview, machine detail, selectable history ranges, telemetry table, simulator fault timeline and live telemetry updates.
+- **Dashboard:** React + TypeScript factory overview, machine detail, independently scaled multi-sensor history charts, telemetry table, simulator fault timeline, live telemetry updates, anomaly alert inbox and linked maintenance work orders.
 
-The analytics evaluation workflow is reproducible, but its results describe the configured synthetic scenarios only. The backend now accepts and persists model predictions and exposes anomalous predictions through an alert API. The analytics runner is not yet wired to submit predictions automatically, and the dashboard alert inbox is still future work.
+The analytics evaluation workflow is reproducible, but its results describe the configured synthetic scenarios only. The backend accepts and persists model predictions, exposes anomalous predictions through an alert API, and supports a durable work-order workflow linked to each alert. The analytics runner is not yet wired to submit predictions automatically.
 
 ## Architecture
 
