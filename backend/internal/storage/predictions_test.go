@@ -63,10 +63,11 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 		t.Fatalf("duplicate SavePrediction() = inserted %v, err %v; want false, nil", inserted, err)
 	}
 
-	alerts, err := store.ListAlerts(ctx, machineID, "", "", 10, 0)
+	alerts, alertTotal, err := store.ListAlerts(ctx, machineID, "", "", 10, 0)
 	if err != nil {
 		t.Fatalf("ListAlerts() error = %v", err)
 	}
+	if alertTotal != 1 { t.Fatalf("alert total = %d, want 1", alertTotal) }
 	if len(alerts) != 1 {
 		t.Fatalf("alerts = %d, want 1", len(alerts))
 	}
@@ -101,8 +102,8 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	if err != nil || inserted || !alertExists || repeated.WorkOrderID != workOrder.WorkOrderID || repeated.Priority != "high" {
 		t.Fatalf("idempotent CreateWorkOrder() = %+v inserted=%v alertExists=%v err=%v", repeated, inserted, alertExists, err)
 	}
-	orders, err := store.ListWorkOrders(ctx, machineID, "open", 10)
-	if err != nil || len(orders) != 1 || orders[0].Title != workOrder.Title {
+	orders, orderTotal, err := store.ListWorkOrders(ctx, machineID, "open", "", 10, 0)
+	if err != nil || orderTotal != 1 || len(orders) != 1 || orders[0].Title != workOrder.Title {
 		t.Fatalf("ListWorkOrders() = %+v err=%v", orders, err)
 	}
 	updatedOrder, found, err := store.UpdateWorkOrder(ctx, workOrder.WorkOrderID, "completed", "")
@@ -121,8 +122,8 @@ func TestPredictionPersistenceAndAlertQuery(t *testing.T) {
 	if inserted, err := store.SavePrediction(ctx, normal); err != nil || !inserted {
 		t.Fatalf("save normal prediction = inserted %v, err %v", inserted, err)
 	}
-	alerts, err = store.ListAlerts(ctx, machineID, 10)
-	if err != nil || len(alerts) != 1 {
+	alerts, alertTotal, err = store.ListAlerts(ctx, machineID, "", "", 10, 0)
+	if err != nil || alertTotal != 1 || len(alerts) != 1 {
 		t.Fatalf("normal prediction leaked into alerts: alerts=%d err=%v", len(alerts), err)
 	}
 }
