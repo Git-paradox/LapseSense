@@ -60,8 +60,14 @@ jobs:
       - name: Run tests including PostgreSQL integration
         run: go test -race -count=1 ./...
       - name: Check formatting
+        shell: bash
         run: |
-          test -z "$(gofmt -l .)"
+          unformatted="$(gofmt -l .)"
+          if [[ -n "$unformatted" ]]; then
+            echo "::error::Go files need gofmt:"
+            printf '%s\\n' "$unformatted"
+            exit 1
+          fi
 
   mqtt-integration:
     name: MQTT end-to-end smoke test

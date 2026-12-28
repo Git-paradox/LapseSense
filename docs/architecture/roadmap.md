@@ -5,10 +5,10 @@ Milestones are complete only when acceptance criteria are met and implementation
 ## Phase 0 — Programme foundation
 - [x] Confirm flagship ambition, hybrid execution, balanced learning.
 - [x] Inspect existing repository and service boundaries.
-- [ ] Add repository-wide agent instructions.
-- [ ] Record target architecture and decisions.
-- [ ] Add CI for Python and Go.
-- [ ] Establish issue/PR workflow and ownership.
+- [x] Add repository-wide agent instructions.
+- [x] Record target architecture and decisions.
+- [x] Add CI for Python and Go.
+- [x] Establish issue/PR workflow and ownership.
 
 ## Phase 1 — Reliable telemetry foundation
 Goal: make simulator → MQTT → Go reliable and contract-driven.
@@ -28,8 +28,9 @@ Goal: persist telemetry and expose reliable history queries.
 - Define migrations and indexes.
 - Store machine registry, telemetry, simulator runs, and ingestion metadata.
 - Implement idempotency with a stable event identity.
-- Add latest-state and time-range query endpoints.
-- Add database integration and migration tests.
+- [ ] Add machine inventory and time-range telemetry query endpoints.
+- [ ] Add database integration and migration tests for history queries.
+- [ ] Add liveness and database-readiness endpoints.
 Exit: backend restart does not lose accepted events; duplicate delivery creates no duplicate rows; API history matches stored events.
 
 ## Phase 3 — Virtual factory simulator

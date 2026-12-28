@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	api "github.com/Git-paradox/LapseSense/backend/internal/api"
 	mqttconsumer "github.com/Git-paradox/LapseSense/backend/internal/mqtt"
 	"github.com/Git-paradox/LapseSense/backend/internal/storage"
 )
@@ -46,9 +49,33 @@ func main() {
 	}
 	defer consumer.Close()
 
+	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
+	server := &http.Server{
+		Addr:              httpAddress,
+		Handler:           api.NewHandler(store),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	serverErrors := make(chan error, 1)
+	go func() {
+		log.Printf("LapseSense HTTP API listening on %s", httpAddress)
+		serverErrors <- server.ListenAndServe()
+	}()
+
 	log.Printf("LapseSense ingestion service started; broker=%s topic=%s", brokerURL, topic)
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-	<-stop
-	log.Println("shutdown signal received")
+	select {
+	case <-stop:
+		log.Println("shutdown signal received")
+	case err := <-serverErrors:
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("HTTP server failed: %v", err)
+		}
+	}
+
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer shutdownCancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("HTTP server shutdown error: %v", err)
+	}
 }
