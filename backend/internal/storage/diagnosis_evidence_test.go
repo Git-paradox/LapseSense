@@ -43,7 +43,7 @@ func TestGetAlertEvidenceReturnsBoundedTelemetryAndWorkOrder(t *testing.T) {
 		ModelVersion: "1.0.0", AnomalyScore: 0.8, Threshold: 0.4,
 		IsAnomaly: true, Severity: &severity,
 		FeatureContributions: map[string]float64{"vibration_rms": 0.4},
-		ModelMetadata: map[string]any{"training_samples": 100},
+		ModelMetadata:        map[string]any{"training_samples": 100},
 	}
 	if inserted, err := store.SavePrediction(ctx, prediction); err != nil || !inserted {
 		t.Fatalf("save prediction: inserted=%v err=%v", inserted, err)
