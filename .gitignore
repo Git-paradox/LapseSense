@@ -21,3 +21,8 @@ Thumbs.db
 *.log
 data/
 artifacts/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
