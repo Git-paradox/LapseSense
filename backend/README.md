@@ -1,6 +1,6 @@
 # LapseSense Go Backend
 
-The Go backend runs the MQTT telemetry consumer and HTTP API in one process. It persists telemetry, broadcasts best-effort live updates, accepts model predictions, and exposes a read-only alert feed.
+The Go backend runs the MQTT telemetry consumer and HTTP API in one process. It persists telemetry, broadcasts best-effort live updates, accepts model predictions, and exposes a persistent alert workflow API.
 
 ## Requirements
 
