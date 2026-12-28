@@ -107,6 +107,11 @@ func WithRequestMetrics(next http.Handler) http.Handler {
 			status = http.StatusOK
 		}
 		route := r.Pattern
+		if router, ok := next.(interface {
+			Handler(*http.Request) (http.Handler, string)
+		}); ok {
+			_, route = router.Handler(r)
+		}
 		if route == "" {
 			route = "unmatched"
 		}
