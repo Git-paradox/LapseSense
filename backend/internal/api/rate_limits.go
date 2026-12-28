@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	maxTrackedClients        = 10000
-	clientIdleTTL            = 2 * time.Minute
+	maxTrackedClients = 10000
+	clientIdleTTL     = 2 * time.Minute
 )
 
 type rateBucket struct {
