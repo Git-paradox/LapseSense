@@ -12,8 +12,6 @@ import (
 )
 
 const (
-	defaultRequestsPerMinute = 120
-	defaultRequestBurst      = 30
 	maxTrackedClients        = 10000
 	clientIdleTTL            = 2 * time.Minute
 )
