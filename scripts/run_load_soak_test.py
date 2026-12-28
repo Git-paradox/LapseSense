@@ -76,7 +76,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--interval-seconds", type=float, default=0.25)
     parser.add_argument("--machine-count", type=int, default=5)
     parser.add_argument("--concurrency", type=int, default=4)
-    parser.add_argument("--request-interval-seconds", type=float, default=2.0)
+    parser.add_argument("--request-interval-seconds", type=float, default=3.0)
     parser.add_argument("--timeout-seconds", type=float, default=5.0)
     parser.add_argument("--output", default="")
     args = parser.parse_args()
