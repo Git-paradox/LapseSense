@@ -16,6 +16,7 @@ type store interface {
 	ListTelemetry(ctx context.Context, machineID string, from, to time.Time, limit int) ([]storage.TelemetryRecord, error)
 	SavePrediction(ctx context.Context, prediction storage.Prediction) (bool, error)
 	ListAlerts(ctx context.Context, machineID string, limit int) ([]storage.AlertSummary, error)
+	UpdateAlert(ctx context.Context, predictionID, status, assignedTo string) (storage.AlertSummary, bool, error)
 }
 
 type Handler struct {
@@ -38,6 +39,7 @@ func NewHandler(database store, hubs ...*StreamHub) http.Handler {
 	mux.HandleFunc("GET /api/v1/machines/{machineID}/stream", handler.streamTelemetry)
 	mux.HandleFunc("POST /api/v1/predictions", handler.createPrediction)
 	mux.HandleFunc("GET /api/v1/alerts", handler.listAlerts)
+	mux.HandleFunc("PATCH /api/v1/alerts/{predictionID}", handler.updateAlert)
 	return withDashboardCORS(mux)
 }
 
@@ -53,7 +55,7 @@ func withDashboardCORS(next http.Handler) http.Handler {
 		if allowedOrigins[origin] {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Add("Vary", "Origin")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 		}
 		if r.Method == http.MethodOptions {

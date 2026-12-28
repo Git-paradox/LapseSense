@@ -64,9 +64,29 @@ first. Optional query parameters:
 - `limit`: 1–200; defaults to 100.
 
 The response includes the original score, threshold, model identity, severity,
-top feature, feature contributions, and model metadata. This is a read-only
-alert feed; acknowledgement, resolution, assignment, and work orders are not
-part of this increment.
+top feature, feature contributions, model metadata, workflow status, assignee,
+and update timestamp. New alerts start with `status: open`.
+
+## Update alert workflow
+
+`PATCH /api/v1/alerts/{prediction_id}`
+
+Request body:
+
+```json
+{
+  "status": "acknowledged",
+  "assigned_to": "operator@example.test"
+}
+```
+
+`status` is required and must be `open`, `acknowledged`, or `resolved`.
+`assigned_to` is optional and may be an empty string to clear the assignment;
+non-empty values are limited to 120 characters. Updates change workflow state
+only; the original prediction score and explanation remain immutable. Unknown
+fields and invalid IDs are rejected. The API returns 404 when the prediction
+is not an anomalous alert. There is currently no authentication or audit log,
+so this workflow endpoint is for local development only.
 
 ## Data integrity and boundaries
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE, getAlerts, getMachines, getTelemetry, subscribeTelemetry, type Alert, type Machine, type Telemetry } from "./api";
+import { API_BASE, getAlerts, getMachines, getTelemetry, subscribeTelemetry, updateAlert, type Alert, type Machine, type Telemetry } from "./api";
 
 function formatTime(value: string): string {
   if (!value || value.startsWith("0001-")) return "No events yet";
@@ -53,6 +53,9 @@ export default function App() {
   const [alertsError, setAlertsError] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [alertMachineFilter, setAlertMachineFilter] = useState("");
+  const [alertStatusFilter, setAlertStatusFilter] = useState("active");
+  const [assigneeDrafts, setAssigneeDrafts] = useState<Record<string, string>>({});
+  const [savingAlert, setSavingAlert] = useState("");
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -135,7 +138,23 @@ export default function App() {
   const filtered = useMemo(() => machines.filter((machine) =>
     machine.machine_id.toLowerCase().includes(query.toLowerCase())), [machines, query]);
   const faultCount = events.filter((event) => Boolean(event.fault)).length;
-  const visibleAlerts = alerts.filter((alert) => severityFilter === "all" || alert.severity === severityFilter);
+  const visibleAlerts = alerts.filter((alert) =>
+    (severityFilter === "all" || alert.severity === severityFilter) &&
+    (alertStatusFilter === "all" || (alertStatusFilter === "active" ? alert.status !== "resolved" : alert.status === alertStatusFilter)));
+
+  const saveAlert = async (alert: Alert, status: Alert["status"]) => {
+    setSavingAlert(alert.prediction_id);
+    setAlertsError("");
+    try {
+      const updated = await updateAlert(alert.prediction_id, status, assigneeDrafts[alert.prediction_id] ?? alert.assigned_to ?? "");
+      setAlerts((current) => current.map((item) => item.prediction_id === updated.prediction_id ? updated : item));
+      setAssigneeDrafts((current) => ({ ...current, [alert.prediction_id]: updated.assigned_to ?? "" }));
+    } catch (cause) {
+      setAlertsError(cause instanceof Error ? cause.message : "Unable to update alert.");
+    } finally {
+      setSavingAlert("");
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -153,10 +172,11 @@ export default function App() {
         {view === "alerts" ? (
           <section className="panel alerts-panel">
             <div className="panel-heading"><div><span className="eyebrow">MODEL OUTPUTS</span><h2>Anomaly alerts</h2></div><span className="count-pill">{alerts.length} ALERTS · AUTO-REFRESH 30S</span></div>
-            <p className="alerts-intro">Only model predictions marked anomalous by the producer appear here. Simulator fault labels are kept separate.</p>
+            <p className="alerts-intro">Only model predictions marked anomalous by the producer appear here. Track acknowledgement, ownership and resolution separately from simulator fault labels.</p>
             <div className="alert-filters">
               <label>Machine <select value={alertMachineFilter} onChange={(event) => setAlertMachineFilter(event.target.value)}><option value="">All machines</option>{machines.map((machine) => <option key={machine.machine_id} value={machine.machine_id}>{machine.machine_id}</option>)}</select></label>
               <label>Severity <select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}><option value="all">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+              <label>Status <select value={alertStatusFilter} onChange={(event) => setAlertStatusFilter(event.target.value)}><option value="active">Active alerts</option><option value="all">All statuses</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option><option value="resolved">Resolved</option></select></label>
               <button className="range-button" onClick={() => void getAlerts(alertMachineFilter, 200).then(setAlerts).catch((cause: unknown) => setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts."))}>Refresh now</button>
             </div>
             {alertsError && <div className="alert error" role="alert">{alertsError}</div>}
@@ -164,10 +184,10 @@ export default function App() {
               <div className="alert-list">{visibleAlerts.map((alert) => <article className="alert-card" key={alert.prediction_id}>
                 <div className="alert-card-top"><div><span className="eyebrow">{alert.machine_id} · {alert.model_name} v{alert.model_version}</span><h3>{alert.top_feature ? alert.top_feature.replaceAll("_", " ") : "Anomalous model prediction"}</h3></div><span className={`severity-pill severity-${alert.severity}`}>{alert.severity.toUpperCase()}</span></div>
                 <div className="alert-metrics"><span>Score <strong>{alert.anomaly_score.toFixed(4)}</strong></span><span>Threshold <strong>{alert.threshold.toFixed(4)}</strong></span><span>Top contribution <strong>{alert.top_feature_contribution === null ? "—" : alert.top_feature_contribution.toFixed(4)}</strong></span></div>
-                <div className="alert-card-foot"><span>{new Date(alert.predicted_at).toLocaleString()}</span><span>Run {alert.run_id}</span></div>
+                <div className="alert-workflow"><div className="workflow-meta"><span className={`workflow-status status-${alert.status}`}>{alert.status.toUpperCase()}</span><span>{alert.assigned_to ? `Assigned to ${alert.assigned_to}` : "Unassigned"}</span><span>Updated {new Date(alert.updated_at).toLocaleString()}</span></div><div className="workflow-actions"><input aria-label={`Assignee for ${alert.machine_id}`} maxLength={120} placeholder="Assign to operator…" value={assigneeDrafts[alert.prediction_id] ?? alert.assigned_to ?? ""} onChange={(event) => setAssigneeDrafts((current) => ({ ...current, [alert.prediction_id]: event.target.value }))} /><button className="range-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, alert.status)}>Save assignee</button>{alert.status === "open" && <button className="range-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, "acknowledged")}>Acknowledge</button>}{alert.status !== "resolved" && <button className="range-button resolve-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, "resolved")}>Resolve</button>}{alert.status === "resolved" && <button className="range-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, "open")}>Reopen</button>}</div></div><div className="alert-card-foot"><span>{new Date(alert.predicted_at).toLocaleString()}</span><span>Run {alert.run_id}</span></div>
               </article>)}</div>
             )}
-            <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Acknowledgement and work-order actions are not available yet.</p>
+            <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Assignment is a free-text operator label; authentication, audit history and maintenance work orders are not implemented.</p>
           </section>
         ) : (
         <>
