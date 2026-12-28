@@ -17,9 +17,9 @@ type store interface {
 }
 
 type Handler struct {
-	store store
+	store  store
 	stream *StreamHub
-	now   func() time.Time
+	now    func() time.Time
 }
 
 func NewHandler(database store, hubs ...*StreamHub) http.Handler {
