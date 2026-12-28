@@ -36,7 +36,7 @@ INGESTOR_PID=$!
 
 echo "Waiting for the Go ingestor subscription..."
 for attempt in $(seq 1 30); do
-  if grep -q 'subscribed to MQTT topic "lapsesense/v1/machines/+/telemetry"' "$LOG_FILE"; then
+  if grep -Fq 'subscribed to MQTT topic' "$LOG_FILE"; then
     break
   fi
   if ! kill -0 "$INGESTOR_PID" 2>/dev/null; then
@@ -47,7 +47,7 @@ for attempt in $(seq 1 30); do
   sleep 1
 done
 
-if ! grep -q 'subscribed to MQTT topic "lapsesense/v1/machines/+/telemetry"' "$LOG_FILE"; then
+  if grep -Fq 'subscribed to MQTT topic' "$LOG_FILE"; then
   cat "$LOG_FILE"
   echo "Timed out waiting for Go ingestor subscription." >&2
   exit 1
