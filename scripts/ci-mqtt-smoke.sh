@@ -28,6 +28,8 @@ echo "Starting Go ingestor..."
 (
   cd "$BACKEND_DIR"
   DATABASE_URL="postgres://lapsesense:lapsesense_dev_only@127.0.0.1:5432/lapsesense?sslmode=disable" \
+  OPERATOR_API_KEY="ci-operator-key-7f0d9c2a" \
+  ANALYTICS_API_KEY="ci-analytics-key-3b8e1d6c" \
   MQTT_BROKER_URL="tcp://127.0.0.1:1883" go run ./cmd/ingestor
 ) >"$LOG_FILE" 2>&1 &
 INGESTOR_PID=$!

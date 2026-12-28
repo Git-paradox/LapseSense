@@ -120,6 +120,8 @@ The default development database is `lapsesense`, user `lapsesense`, password `l
 Open a second terminal at the repository root:
 
 ```powershell
+$env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
 cd backend
 go test ./...
 go run ./cmd/ingestor
@@ -171,6 +173,7 @@ The dashboard defaults to the API at `http://127.0.0.1:8080`. To use another loc
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8080
+VITE_OPERATOR_API_KEY=paste_the_operator_key_generated_in_step_3
 ```
 
 ### 6. Verify that events were stored
@@ -265,9 +268,17 @@ python .\scripts\run_model_evaluation.py --seed 42 --output .\reports\model-eval
 
 The JSON report includes model thresholds, validation metrics, held-out test metrics, detection delay, split details and limitations. These results describe the synthetic scenarios only; they are not evidence of real-world predictive-maintenance accuracy.
 
-## Evaluate a candidate diagnosis response\n\nThe grounding evaluator audits each structured claim against the diagnosis context returned by the API. It rejects missing or invalid source references, root-cause/physical-condition claims, invalid simulator provenance, and stale or future-dated evidence. It is a structural citation check, not a semantic language model and cannot prove that claim wording is entailed by a cited value. See [the evaluation contract](docs/prediction-alert-contract.md#diagnosis-response-grounding-evaluation) for the input JSON format.\n\n```powershell\npython .\\scripts\\evaluate_diagnosis_response.py .\\reports\\candidate-diagnosis.json --output .\\reports\\diagnosis-grounding.json\n```\n\n## Run the prediction worker
+## Evaluate a candidate diagnosis response
 
-The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
+The grounding evaluator audits each structured claim against the diagnosis context returned by the API. It rejects missing or invalid source references, root-cause/physical-condition claims, invalid simulator provenance, and stale or future-dated evidence. It is a structural citation check, not a semantic language model and cannot prove that claim wording is entailed by a cited value. See [the evaluation contract](docs/prediction-alert-contract.md#diagnosis-response-grounding-evaluation) for the input JSON format.
+
+```powershell
+python .\\scripts\\evaluate_diagnosis_response.py .\\reports\\candidate-diagnosis.json --output .\\reports\\diagnosis-grounding.json
+```
+
+## Run the prediction worker
+
+The worker reads telemetry already persisted by the Go API, extracts rolling features, splits data by simulator run, fits detectors on normal training windows, selects thresholds using validation runs, and submits held-out predictions to `POST /api/v1/predictions`. Set `ANALYTICS_API_KEY` in the shell where the worker runs; copy the value generated in step 3. Start PostgreSQL, the Go service, and the simulator first. The selected lookback must contain at least three distinct runs, with both normal and fault windows in the validation and held-out splits. The statistical baseline also needs at least five normal training windows for every operating state it sees. The worker fails closed with a clear error if the data is insufficient.
 
 ```powershell
 python .\\scripts\\run_prediction_worker.py --api-url http://127.0.0.1:8080 --lookback-hours 168 --model both
@@ -312,25 +323,33 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
 | `POST /api/v1/predictions` | Store model predictions |
-| `GET /api/v1/alerts` | List model-generated anomaly alerts |\n| `GET /api/v1/alerts/{predictionID}/evidence` | Retrieve the alert, bounded source telemetry window, model outputs, and linked maintenance history |\n| `GET /api/v1/alerts/{predictionID}/diagnosis-context` | Retrieve versioned simulated facts separately from model interpretation and caveats |
+| `GET /api/v1/alerts` | List model-generated anomaly alerts |
+| `GET /api/v1/alerts/{predictionID}/evidence` | Retrieve the alert, bounded source telemetry window, model outputs, and linked maintenance history |
+| `GET /api/v1/alerts/{predictionID}/diagnosis-context` | Retrieve versioned simulated facts separately from model interpretation and caveats |
 | `POST /api/v1/work-orders` | Create an alert-linked maintenance work order |
 | `GET /api/v1/work-orders` | List maintenance work orders |
 | `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
 
-The API is read-only and currently has no authentication or authorization. CORS is restricted to local dashboard origins. Do not expose it to an untrusted network.
+All `/api/v1/` routes require bearer authentication. The operator key can read data and manage alert/work-order workflows; the analytics key can read machine inventory/telemetry and submit predictions only. `/healthz` and `/readyz` remain public. CORS is restricted to local dashboard origins and is not an authorization control. The local MQTT broker still permits anonymous access. Do not expose the API, broker, or database to an untrusted network.
 
 ## Important modelling distinctions and limitations
 
-- The `fault` field is simulator ground truth. It is not a detector prediction.\n- Diagnosis context separates simulated telemetry facts and maintenance records from stored model interpretation; it explicitly labels the telemetry as non-physical and does not claim a root cause.
+- The `fault` field is simulator ground truth. It is not a detector prediction.
+- Diagnosis context separates simulated telemetry facts and maintenance records from stored model interpretation; it explicitly labels the telemetry as non-physical and does not claim a root cause.
 - Anomaly explanations describe model behaviour and are not proof of physical causation.
 - The analytics models are trained and evaluated on synthetic simulator data only.
 - The prediction worker submits predictions from persisted telemetry; alerts and work orders are created from those stored model outputs.
 - SSE is best-effort and in-process; PostgreSQL is the durable source of truth.
 - No physical motor, sensor, controller or industrial deployment has been validated.
 
-## Security posture\n\nLapseSense is currently a local-development-only simulation. The HTTP API has no authentication or authorization, and the local Mosquitto broker permits anonymous access. Loopback bindings and restrictive CORS are not substitutes for access control. Do not expose the API, broker, or database to a LAN or public network. See the [security review and threat model](docs/security/threat-model.md) for the current risk register and required remediation gates.\n\n## Documentation and contribution
+## Security posture
 
-- [Architecture and programme overview](docs/architecture/README.md)\n- [Security review and threat model](docs/security/threat-model.md)
+LapseSense is a local-development-only simulation. The HTTP API requires separate operator and analytics bearer keys: the operator key can read data and manage alert/work-order workflows, while the analytics key can read machine inventory/telemetry and submit predictions only. The keys must be independently configured through environment variables; the service refuses to start without them. The dashboard reads its operator key from the local `frontend/.env.local` file, where Vite embeds it in the browser bundle—this is strictly for localhost development, not production secret storage. The local Mosquitto broker still permits anonymous access. Loopback bindings and restrictive CORS are not substitutes for network controls. Do not expose the API, broker, or database to a LAN or public network. See the [security review and threat model](docs/security/threat-model.md) for residual risks and remediation gates.
+
+## Documentation and contribution
+
+- [Architecture and programme overview](docs/architecture/README.md)
+- [Security review and threat model](docs/security/threat-model.md)
 - [Engineering roadmap](docs/architecture/roadmap.md)
 - [Telemetry schema](docs/telemetry-schema.md)
 - [Model evaluation](docs/model-evaluation.md)

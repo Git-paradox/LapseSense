@@ -28,11 +28,10 @@ Open http://127.0.0.1:5173. The dashboard calls the API at
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8080
+VITE_OPERATOR_API_KEY=your_operator_key_here
 ```
 
-The Go API allows browser requests from localhost and 127.0.0.1 on Vite's
-development port 5173 and preview port 4173. Do not expose the unauthenticated
-API beyond the local development environment.
+Set `VITE_OPERATOR_API_KEY` to the same value as the backend `OPERATOR_API_KEY`. Vite embeds this value in the browser bundle, so it is visible to dashboard users; this is acceptable only for the localhost development setup. Never use a Vite-exposed key as a production secret. The Go API allows browser requests from localhost and 127.0.0.1 on Vite's development port 5173 and preview port 4173. All API calls, including the live telemetry stream, send the bearer credential.
 
 ## Current dashboard scope
 

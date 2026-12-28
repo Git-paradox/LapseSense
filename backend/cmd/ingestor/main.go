@@ -23,6 +23,11 @@ func envOrDefault(key, fallback string) string {
 }
 
 func main() {
+	authMiddleware, err := api.NewAuthMiddleware(os.Getenv("OPERATOR_API_KEY"), os.Getenv("ANALYTICS_API_KEY"))
+	if err != nil {
+		log.Fatalf("configure API authentication: %v", err)
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
@@ -53,7 +58,7 @@ func main() {
 	httpAddress := envOrDefault("HTTP_ADDR", "127.0.0.1:8080")
 	server := &http.Server{
 		Addr:              httpAddress,
-		Handler:           api.NewHandler(store, stream),
+		Handler:           authMiddleware(api.NewHandler(store, stream)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	serverErrors := make(chan error, 1)
