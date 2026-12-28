@@ -97,7 +97,7 @@ def fetch_persisted_feature_rows(api_url: str, lookback_hours: float = 168.0,
         while True:
             result = _request_json(
                 api_url, f"/api/v1/machines/{current_machine}/telemetry",
-                params={"from": from_time, "to": to_time, "page": str(page), "limit": "500"},
+                params={"from": from_time, "to": to_time, "page": str(page), "limit": "500"}, api_key=api_key,
             )
             data, meta = result.get("data"), result.get("meta", {})
             if not isinstance(data, list) or not isinstance(meta, dict):
