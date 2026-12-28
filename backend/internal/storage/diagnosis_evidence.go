@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/Git-paradox/LapseSense/backend/internal/telemetry"
+	"github.com/jackc/pgx/v5"
 )
 
 // EvidenceWindow identifies the exact telemetry interval returned for an alert.
@@ -20,23 +20,23 @@ type EvidenceWindow struct {
 // EvidenceTelemetry deliberately excludes simulator fault labels: they are ground truth,
 // not measurements available to an operator or a generated diagnosis.
 type EvidenceTelemetry struct {
-	EventID        string `json:"event_id"`
-	SchemaVersion  int `json:"schema_version"`
-	RunID          string `json:"run_id"`
-	MachineID      string `json:"machine_id"`
-	Timestamp      time.Time `json:"timestamp"`
-	IngestedAt     time.Time `json:"ingested_at"`
-	Sequence       int64 `json:"sequence"`
-	OperatingState string `json:"operating_state"`
+	EventID        string                  `json:"event_id"`
+	SchemaVersion  int                     `json:"schema_version"`
+	RunID          string                  `json:"run_id"`
+	MachineID      string                  `json:"machine_id"`
+	Timestamp      time.Time               `json:"timestamp"`
+	IngestedAt     time.Time               `json:"ingested_at"`
+	Sequence       int64                   `json:"sequence"`
+	OperatingState string                  `json:"operating_state"`
 	Sensors        telemetry.SensorReadings `json:"sensors"`
 }
 
 // AlertEvidence joins a stored model output to its source telemetry and any linked work order.
 type AlertEvidence struct {
-	Alert       AlertSummary       `json:"alert"`
-	Window      *EvidenceWindow    `json:"window"`
+	Alert       AlertSummary        `json:"alert"`
+	Window      *EvidenceWindow     `json:"window"`
 	Telemetry   []EvidenceTelemetry `json:"telemetry"`
-	Maintenance *WorkOrder         `json:"maintenance"`
+	Maintenance *WorkOrder          `json:"maintenance"`
 }
 
 func (store *Store) GetAlertEvidence(ctx context.Context, predictionID string) (AlertEvidence, bool, error) {
@@ -109,7 +109,7 @@ func (store *Store) GetAlertEvidence(ctx context.Context, predictionID string) (
 	if len(result.Telemetry) > 0 {
 		result.Window = &EvidenceWindow{
 			From: result.Telemetry[0].Timestamp,
-			To: result.Telemetry[len(result.Telemetry)-1].Timestamp,
+			To:   result.Telemetry[len(result.Telemetry)-1].Timestamp,
 		}
 	}
 
