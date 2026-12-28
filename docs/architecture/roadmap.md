@@ -76,7 +76,7 @@ Goal: provide grounded diagnostic assistance.
 - [x] Define a versioned prediction ingestion contract and persist model outputs with model metadata and feature explanations.
 - [x] Expose a read-only alert feed containing anomalous predictions, filtered by machine and bounded result count.
 - [x] Connect a persisted-telemetry analytics worker to prediction ingestion with run-grouped training/validation/held-out splits and deterministic idempotent prediction IDs.
-- [ ] Add evidence and time windows for every diagnosis using actual telemetry, model outputs, alerts, and maintenance history.
+- [x] Add evidence and time windows for every diagnosis using actual telemetry, model outputs, alerts, and maintenance history.
 - Separate simulated facts from generated interpretation.
 - Never issue physical machine commands.
 - Evaluate hallucination, unsupported claims, and stale context.

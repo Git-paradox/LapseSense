@@ -40,6 +40,7 @@ func NewHandler(database store, hubs ...*StreamHub) http.Handler {
 	mux.HandleFunc("GET /api/v1/machines/{machineID}/stream", handler.streamTelemetry)
 	mux.HandleFunc("POST /api/v1/predictions", handler.createPrediction)
 	mux.HandleFunc("GET /api/v1/alerts", handler.listAlerts)
+	mux.HandleFunc("GET /api/v1/alerts/{predictionID}/evidence", handler.getAlertEvidence)
 	mux.HandleFunc("PATCH /api/v1/alerts/{predictionID}", handler.updateAlert)
 	mux.HandleFunc("POST /api/v1/work-orders", handler.createWorkOrder)
 	mux.HandleFunc("GET /api/v1/work-orders", handler.listWorkOrders)
