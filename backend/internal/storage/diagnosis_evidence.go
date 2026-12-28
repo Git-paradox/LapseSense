@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // EvidenceWindow identifies the exact telemetry interval returned for an alert.
@@ -79,7 +80,7 @@ func (store *Store) GetAlertEvidence(ctx context.Context, predictionID string) (
 	result.Telemetry = make([]TelemetryRecord, 0, 8)
 	for rows.Next() {
 		var event TelemetryRecord
-		var fault *string
+		var fault pgtype.Text
 		if err := rows.Scan(&event.EventID, &event.SchemaVersion, &event.RunID,
 			&event.MachineID, &event.Timestamp, &event.IngestedAt, &event.Sequence,
 			&event.OperatingState, &event.Sensors.TemperatureC,
@@ -87,7 +88,10 @@ func (store *Store) GetAlertEvidence(ctx context.Context, predictionID string) (
 			&event.Sensors.LoadPercent, &fault); err != nil {
 			return AlertEvidence{}, false, fmt.Errorf("scan alert telemetry evidence: %w", err)
 		}
-		event.Fault = fault
+		if fault.Valid {
+			value := fault.String
+			event.Fault = &value
+		}
 		result.Telemetry = append(result.Telemetry, event)
 	}
 	if err := rows.Err(); err != nil {
