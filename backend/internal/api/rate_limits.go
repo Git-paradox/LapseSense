@@ -104,11 +104,11 @@ func (limiter *ipRateLimiter) allow(ip string, now time.Time) (bool, time.Durati
 			bucket.tokens = math.Min(limiter.burst, bucket.tokens+elapsed*limiter.rate)
 			bucket.lastFill = now
 		}
-		bucket.lastSeen = now
 	}
 
 	if bucket.tokens >= 1 {
 		bucket.tokens--
+		bucket.lastSeen = now
 		return true, 0
 	}
 	return false, time.Duration(math.Ceil((1-bucket.tokens)/limiter.rate*float64(time.Second)))
