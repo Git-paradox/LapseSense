@@ -45,6 +45,17 @@ class LoadSoakHelpersTest(unittest.TestCase):
         self.assertGreaterEqual(latency, 0)
         self.assertEqual(payload, {"status": "ok"})
 
+    def test_default_api_polling_leaves_rate_limit_headroom(self):
+        from unittest.mock import patch
+        from scripts.run_load_soak_test import parse_args
+
+        with patch.dict("os.environ", {"OPERATOR_API_KEY": "test-key"}), patch(
+            "sys.argv", ["run_load_soak_test.py"]
+        ):
+            args = parse_args()
+        self.assertEqual(args.concurrency, 4)
+        self.assertEqual(args.request_interval_seconds, 3.0)
+
 
 if __name__ == "__main__":
     unittest.main()

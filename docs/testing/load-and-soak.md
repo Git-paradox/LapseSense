@@ -11,6 +11,18 @@ The benchmark uses a unique machine prefix for every run, so its event counts ar
 - Install the simulator with MQTT support: `python -m pip install -e "./simulator[mqtt]"`.
 - Set `OPERATOR_API_KEY` in the PowerShell session used to run the benchmark. It must match the key configured for the backend.
 
+## Verify the local simulator version
+
+The benchmark requires the current simulator CLI, including `--machine-count` and `--machine-id-prefix`. After updating the repository to the latest `main`, reinstall the editable package and verify these flags are present:
+
+```powershell
+git pull origin main
+python -m pip install -e "./simulator[mqtt]"
+python -m lapsesense_sim --help
+```
+
+If the help output does not list both fleet options, stop before running the benchmark: the active Python environment is using an older simulator checkout or installation.
+
 ## Short load run
 
 From the repository root in PowerShell:
@@ -19,7 +31,7 @@ From the repository root in PowerShell:
 python .\scripts\run_load_soak_test.py --duration-seconds 60 --machine-count 5 --interval-seconds 0.25 --concurrency 4 --output .\reports\load-test.json
 ```
 
-This produces 5 machines × 240 ticks = 1,200 expected MQTT events over approximately one minute, while four workers issue authenticated telemetry-history reads. The default per-worker request interval is two seconds (about two requests/second aggregate), intentionally below the default API token-bucket refill rate of 120 requests/minute. Adjust concurrency and request interval together if the API rate limit has been deliberately changed.
+This produces 5 machines × 240 ticks = 1,200 expected MQTT events over approximately one minute, while four workers issue authenticated telemetry-history reads. The default per-worker request interval is three seconds (about 80 requests/minute aggregate with four workers), leaving headroom under the default API token-bucket refill rate of 120 requests/minute for baseline and final verification calls. Keep aggregate polling below the configured limit; adjust concurrency and request interval together if the API rate limit has been deliberately changed.
 
 The script waits up to 30 seconds after publishing for asynchronous MQTT persistence to finish. A successful run requires the simulator to exit successfully, every expected event to be present in PostgreSQL as reported by the API, and every measured/final API request to return HTTP 200.
 
