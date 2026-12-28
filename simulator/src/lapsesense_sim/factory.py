@@ -13,6 +13,8 @@ class MachineProfile:
     machine_id: str
     fault: str = "normal"
     operating_schedule: tuple[str, ...] = ("RUNNING",)
+    fault_start_tick: int = 1
+    fault_duration_ticks: int | None = None
 
 
 class VirtualFactory:
@@ -46,6 +48,8 @@ class VirtualFactory:
                 machine_id=profile.machine_id,
                 fault=profile.fault,
                 seed=None if seed is None else seed + index,
+                fault_start_tick=profile.fault_start_tick,
+                fault_duration_ticks=profile.fault_duration_ticks,
             )
             for index, profile in enumerate(configured)
         ]
