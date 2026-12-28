@@ -1,0 +1,41 @@
+package main
+
+import (
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	mqttconsumer "github.com/Git-paradox/LapseSense/backend/internal/mqtt"
+)
+
+func envOrDefault(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func main() {
+	brokerURL := envOrDefault("MQTT_BROKER_URL", "tcp://127.0.0.1:1883")
+	topic := envOrDefault("MQTT_TOPIC", "lapsesense/#")
+	clientID := envOrDefault("MQTT_CLIENT_ID", "lapsesense-go-ingestor")
+
+	consumer, err := mqttconsumer.NewConsumer(brokerURL, clientID, topic)
+	if err != nil {
+		log.Fatalf("configure MQTT consumer: %v", err)
+	}
+
+	if err := consumer.Connect(); err != nil {
+		log.Fatalf("connect to MQTT broker: %v", err)
+	}
+	defer consumer.Close()
+
+	log.Printf("LapseSense ingestion service started; broker=%s topic=%s", brokerURL, topic)
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+	<-stop
+
+	log.Println("shutdown signal received")
+}
