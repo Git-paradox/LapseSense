@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type Prediction struct {
@@ -39,6 +42,9 @@ type AlertSummary struct {
 	TopFeatureContribution *float64           `json:"top_feature_contribution"`
 	FeatureContributions   map[string]float64 `json:"feature_contributions"`
 	ModelMetadata          map[string]any     `json:"model_metadata"`
+	Status                 string             `json:"status"`
+	AssignedTo             *string            `json:"assigned_to"`
+	UpdatedAt              time.Time          `json:"updated_at"`
 }
 
 func (store *Store) SavePrediction(ctx context.Context, prediction Prediction) (bool, error) {
@@ -73,7 +79,8 @@ func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int)
 	rows, err := store.pool.Query(ctx, `
 		SELECT prediction_id, machine_id, run_id, predicted_at, model_name,
 		       model_version, anomaly_score, threshold, severity, top_feature,
-		       top_feature_contribution, feature_contributions, model_metadata
+		       top_feature_contribution, feature_contributions, model_metadata,
+		       status, assigned_to, updated_at
 		FROM anomaly_predictions
 		WHERE is_anomaly = TRUE AND ($1 = '' OR machine_id = $1)
 		ORDER BY predicted_at DESC, prediction_id DESC
@@ -92,7 +99,7 @@ func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int)
 			&alert.PredictionID, &alert.MachineID, &alert.RunID, &alert.PredictedAt,
 			&alert.ModelName, &alert.ModelVersion, &alert.AnomalyScore, &alert.Threshold,
 			&alert.Severity, &alert.TopFeature, &alert.TopFeatureContribution,
-			&features, &metadata,
+			&features, &metadata, &alert.Status, &alert.AssignedTo, &alert.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan anomaly alert: %w", err)
 		}
@@ -108,4 +115,38 @@ func (store *Store) ListAlerts(ctx context.Context, machineID string, limit int)
 		return nil, fmt.Errorf("iterate anomaly alerts: %w", err)
 	}
 	return alerts, nil
+}
+
+func (store *Store) UpdateAlert(ctx context.Context, predictionID, status, assignedTo string) (AlertSummary, bool, error) {
+	var alert AlertSummary
+	var features, metadata []byte
+	err := store.pool.QueryRow(ctx, `
+		UPDATE anomaly_predictions
+		SET status = $2,
+		    assigned_to = NULLIF($3, ''),
+		    updated_at = now()
+		WHERE prediction_id = $1 AND is_anomaly = TRUE
+		RETURNING prediction_id, machine_id, run_id, predicted_at, model_name,
+		          model_version, anomaly_score, threshold, severity, top_feature,
+		          top_feature_contribution, feature_contributions, model_metadata,
+		          status, assigned_to, updated_at
+	`, predictionID, status, assignedTo).Scan(
+		&alert.PredictionID, &alert.MachineID, &alert.RunID, &alert.PredictedAt,
+		&alert.ModelName, &alert.ModelVersion, &alert.AnomalyScore, &alert.Threshold,
+		&alert.Severity, &alert.TopFeature, &alert.TopFeatureContribution,
+		&features, &metadata, &alert.Status, &alert.AssignedTo, &alert.UpdatedAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return AlertSummary{}, false, nil
+		}
+		return AlertSummary{}, false, fmt.Errorf("update anomaly alert: %w", err)
+	}
+	if err := json.Unmarshal(features, &alert.FeatureContributions); err != nil {
+		return AlertSummary{}, false, fmt.Errorf("decode feature contributions: %w", err)
+	}
+	if err := json.Unmarshal(metadata, &alert.ModelMetadata); err != nil {
+		return AlertSummary{}, false, fmt.Errorf("decode model metadata: %w", err)
+	}
+	return alert, true, nil
 }
