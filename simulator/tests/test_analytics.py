@@ -74,11 +74,34 @@ class RollingFeatureTests(unittest.TestCase):
         self.assertNotIn("fault_mean", feature)
         self.assertNotIn("fault", [column for column in FEATURE_COLUMNS if column.endswith("_mean")])
 
+    def test_frequency_features_detect_known_sine_frequency(self):
+        import math
+
+        rows = []
+        for index in range(8):
+            row = event("M1", "R1", index + 1, 30)
+            row["vibration_mm_s"] = 2 + math.sin(2 * math.pi * index / 8)
+            rows.append(row)
+        feature = extract_rolling_features(rows, window_size=8, sample_rate_hz=8)[0]
+        self.assertAlmostEqual(feature["vibration_dominant_frequency_hz"], 1.0)
+        self.assertGreater(feature["vibration_spectral_centroid_hz"], 0)
+        self.assertGreater(feature["vibration_spectral_energy"], 0)
+
+    def test_frequency_features_are_zero_for_short_windows(self):
+        feature = extract_rolling_features(
+            [event("M1", "R1", 1, 10), event("M1", "R1", 2, 11)], window_size=2
+        )[0]
+        self.assertEqual(feature["vibration_dominant_frequency_hz"], 0.0)
+        self.assertEqual(feature["vibration_spectral_centroid_hz"], 0.0)
+        self.assertEqual(feature["vibration_spectral_energy"], 0.0)
+
     def test_rejects_invalid_inputs(self):
         with self.assertRaises(ValueError):
             extract_rolling_features([], window_size=0)
         with self.assertRaises(ValueError):
             extract_rolling_features([], window_size=1, stride=0)
+        with self.assertRaisesRegex(ValueError, "sample_rate_hz"):
+            extract_rolling_features([], window_size=1, sample_rate_hz=0)
         with self.assertRaises(ValueError):
             extract_rolling_features([event("M1", "R1", 1, "nan")], window_size=1)
         with self.assertRaises(ValueError):
