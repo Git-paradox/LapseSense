@@ -28,22 +28,17 @@ Do not reapply migrations on every start. The first migration creates machine, r
 
 ## Run the backend
 
-From the repository root:
+From the repository root, generate independent local API keys and keep them in this shell:
 
 ```powershell
+$env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
 cd backend
 go test -race ./...
 go run ./cmd/ingestor
 ```
 
-The service requires both API keys before startup, connects to PostgreSQL, subscribes to MQTT and starts the HTTP API on `127.0.0.1:8080`. Generate independent random keys; never commit them. In PowerShell, from the repository root, create them once and keep them in your local shell environment:
-
-```powershell
-$env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
-$env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-Keep these values available in the shell that runs the backend. Copy the operator value into `frontend/.env.local` as `VITE_OPERATOR_API_KEY`, and use the analytics value as `ANALYTICS_API_KEY` when running the prediction worker.
+Copy the operator value into `frontend/.env.local` as `VITE_OPERATOR_API_KEY`. Keep the analytics value in the shell used to run the prediction worker. Never commit either value.
 
 ## Configuration
 
