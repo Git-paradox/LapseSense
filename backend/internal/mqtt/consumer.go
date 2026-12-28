@@ -94,6 +94,8 @@ func (consumer *Consumer) handleMessage(store telemetryStore) paho.MessageHandle
 
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		ctx, endSpan := startTelemetrySpan(ctx, message.Topic(), event.MachineID, event.RunID)
+		defer func() { endSpan(err) }()
 
 		inserted, err := store.Save(ctx, event)
 		if err != nil {
