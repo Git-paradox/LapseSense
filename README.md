@@ -197,6 +197,22 @@ docker compose down
 
 This preserves PostgreSQL and Mosquitto data in Docker volumes. To intentionally delete the local database and broker data as well, use `docker compose down -v`. This is destructive.
 
+## Local observability stack
+
+The Compose stack now includes the containerized Go backend, Prometheus, and Grafana in addition to PostgreSQL and Mosquitto. After applying the database migrations, generate credentials and start the services:
+
+```powershell
+$env:OPERATOR_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:ANALYTICS_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+$env:GRAFANA_ADMIN_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(24))"
+docker compose up -d --build backend prometheus grafana
+docker compose ps
+```
+
+Open Grafana at http://127.0.0.1:3000 (username admin and the generated GRAFANA_ADMIN_PASSWORD), Prometheus at http://127.0.0.1:9090, and the API at http://127.0.0.1:8080. The provisioned LapseSense - Backend Overview dashboard includes HTTP request rate by route, average request duration, 5xx rate, and backend scrape health. Prometheus scrapes the backend over the internal Compose network. All published ports are loopback-bound.
+
+Metrics currently cover HTTP request counts and cumulative duration only; they do not provide percentile latency, database/MQTT metrics, or distributed traces. Backend counters reset on restart, while Prometheus retains scraped history in its volume. This is a local development/demo stack, not a production deployment.
+
 ## Run the simulator by itself
 
 You do not need Docker, MQTT, PostgreSQL or the dashboard to experiment with the simulator.
