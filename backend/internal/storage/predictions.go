@@ -87,7 +87,7 @@ func (store *Store) ListAlerts(ctx context.Context, machineID, status, severity 
 		       status, assigned_to, updated_at
 		FROM anomaly_predictions
 		WHERE is_anomaly = TRUE AND ($1 = '' OR machine_id = $1)
-		  AND ($2 = '' OR status = $2) AND ($3 = '' OR severity = $3)
+		  AND ($2 = '' OR ($2 = 'active' AND status <> 'resolved') OR status = $2) AND ($3 = '' OR severity = $3)
 		ORDER BY predicted_at DESC, prediction_id DESC
 		LIMIT $4 OFFSET $5
 	`, machineID, status, severity, limit, offset)
