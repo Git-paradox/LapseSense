@@ -44,7 +44,7 @@ func NewAuthMiddleware(operatorKey, analyticsKey string) (func(http.Handler) htt
 				writeError(w, http.StatusUnauthorized, "authentication_required")
 				return
 			}
-			if role == "analytics" && !(r.Method == http.MethodPost && r.URL.Path == "/api/v1/predictions") {
+			if role == "analytics" && !analyticsRouteAllowed(r.Method, r.URL.Path) {
 				writeError(w, http.StatusForbidden, "insufficient_role")
 				return
 			}
@@ -69,4 +69,16 @@ func secureEqual(left, right string) bool {
 	leftHash := sha256.Sum256([]byte(left))
 	rightHash := sha256.Sum256([]byte(right))
 	return subtle.ConstantTimeCompare(leftHash[:], rightHash[:]) == 1
+}
+
+func analyticsRouteAllowed(method, path string) bool {
+	if method == http.MethodPost && path == "/api/v1/predictions" {
+		return true
+	}
+	if method == http.MethodGet && path == "/api/v1/machines" {
+		return true
+	}
+	return method == http.MethodGet &&
+		strings.HasPrefix(path, "/api/v1/machines/") &&
+		strings.HasSuffix(path, "/telemetry")
 }
