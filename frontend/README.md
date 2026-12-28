@@ -42,9 +42,10 @@ API beyond the local development environment.
 - Fault timeline based on simulator ground-truth labels in the selected time window.
 - Recent telemetry table and simulator ground-truth fault labels.
 - Model-generated anomaly alert inbox with machine and severity filters, score/threshold details, and 30-second refresh.
+- One durable maintenance work order per anomaly alert, with priority, description, technician assignment, and open/in-progress/completed/cancelled lifecycle controls.
 - Loading, connection error, retry, empty, and no-match states.
 - Machine registry refresh every 15 seconds.
 - Per-machine Server-Sent Events stream updates telemetry as it is persisted.
 
-Maintenance work orders and server-side pagination are not implemented yet. The historical chart refreshes when a range is selected; new persisted events are appended to the detail metrics, table, and fault timeline through SSE. Fault labels shown are simulator ground truth, not model
+Server-side filters and pagination are not implemented yet. The historical chart refreshes when a range is selected; new persisted events are appended to the detail metrics, table, and fault timeline through SSE. Fault labels shown are simulator ground truth, not model
 predictions.

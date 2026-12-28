@@ -42,6 +42,22 @@ export type Alert = {
   model_metadata: Record<string, unknown>;
 };
 
+
+export type WorkOrder = {
+  work_order_id: string;
+  prediction_id: string;
+  machine_id: string;
+  title: string;
+  description: string;
+  priority: "low" | "normal" | "high";
+  status: "open" | "in_progress" | "completed" | "cancelled";
+  assigned_to: string | null;
+  due_at: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+};
+
 type ListResponse<T> = { data: T[] };
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
@@ -87,6 +103,41 @@ export async function getAlerts(machineId = "", limit = 100, signal?: AbortSigna
   const params = new URLSearchParams({ limit: String(limit) });
   if (machineId) params.set("machine_id", machineId);
   return (await request<ListResponse<Alert>>(`/api/v1/alerts?${params}`, signal)).data;
+}
+
+
+export async function getWorkOrders(machineId = "", status = "", limit = 200, signal?: AbortSignal): Promise<WorkOrder[]> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (machineId) params.set("machine_id", machineId);
+  if (status) params.set("status", status);
+  return (await request<ListResponse<WorkOrder>>(`/api/v1/work-orders?${params}`, signal)).data;
+}
+
+export async function createWorkOrder(input: {
+  prediction_id: string;
+  title: string;
+  description: string;
+  priority: WorkOrder["priority"];
+}): Promise<WorkOrder> {
+  const response = await fetch(`${API_BASE}/api/v1/work-orders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error(`Work order creation failed (${response.status})`);
+  const result = await response.json() as { data: WorkOrder };
+  return result.data;
+}
+
+export async function updateWorkOrder(workOrderId: string, status: WorkOrder["status"], assignedTo: string): Promise<WorkOrder> {
+  const response = await fetch(`${API_BASE}/api/v1/work-orders/${encodeURIComponent(workOrderId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, assigned_to: assignedTo }),
+  });
+  if (!response.ok) throw new Error(`Work order update failed (${response.status})`);
+  const result = await response.json() as { data: WorkOrder };
+  return result.data;
 }
 
 export { API_BASE };

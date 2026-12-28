@@ -101,3 +101,39 @@ so this workflow endpoint is for local development only.
   endpoint. A producer/worker integration is a subsequent increment.
 - Severity is supplied by the prediction producer; the API validates the
   allowed vocabulary but does not invent a severity from an arbitrary score.
+
+
+## Maintenance work orders
+
+`POST /api/v1/work-orders` creates a durable maintenance work order from an
+existing anomalous prediction. The request body is limited to 8 KiB and rejects
+unknown fields.
+
+```json
+{
+  "prediction_id": "018f3e2a-7b4c-7d91-8e6f-1234567890ab",
+  "title": "Inspect bearing assembly",
+  "description": "Review the recorded vibration evidence and determine the appropriate maintenance action.",
+  "priority": "high",
+  "assigned_to": "maintenance-team",
+  "due_at": null
+}
+```
+
+`title` is required (3–120 characters); `description` is optional (maximum
+2,000 characters); `priority` is `low`, `normal`, or `high` (defaults to
+`normal`). `assigned_to` is an optional technician/operator label (maximum
+120 characters), and `due_at` is an optional RFC3339 timestamp. A work order
+can only be created from a stored anomalous alert. Each alert can have at most
+one work order: the first request returns HTTP 201; repeated requests return
+the existing work order with HTTP 200 and `created: false`.
+
+`GET /api/v1/work-orders` lists work orders newest/due-first, with optional
+`machine_id`, `status` (`open`, `in_progress`, `completed`, `cancelled`),
+and `limit` (1–200; defaults to 100) filters.
+
+`PATCH /api/v1/work-orders/{work_order_id}` updates status and technician
+assignment. Completion sets `completed_at`; reopening or cancelling clears
+that timestamp. The source prediction remains unchanged. Work orders are
+operational records for the synthetic digital twin and are not dispatched to
+physical equipment or external maintenance systems.

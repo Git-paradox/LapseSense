@@ -14,9 +14,9 @@ LapseSense is a software-only industrial monitoring and predictive-maintenance p
 - **Persistence:** PostgreSQL storage with durable event deduplication and machine/run history.
 - **HTTP API:** liveness/readiness, machine inventory, bounded time-range telemetry queries, per-machine Server-Sent Events (SSE), prediction ingestion and a read-only alert feed.
 - **Analytics:** rolling statistical and frequency-domain features, statistical baseline, Isolation Forest, feature-level diagnostic explanations, model metadata and a leakage-safe held-out evaluation runner.
-- **Dashboard:** React + TypeScript factory overview, machine detail, selectable history ranges, telemetry table, simulator fault timeline and live telemetry updates.
+- **Dashboard:** React + TypeScript factory overview, machine detail, independently scaled multi-sensor history charts, telemetry table, simulator fault timeline, live telemetry updates, anomaly alert inbox and linked maintenance work orders.
 
-The analytics evaluation workflow is reproducible, but its results describe the configured synthetic scenarios only. The backend now accepts and persists model predictions and exposes anomalous predictions through an alert API. The analytics runner is not yet wired to submit predictions automatically, and the dashboard alert inbox is still future work.
+The analytics evaluation workflow is reproducible, but its results describe the configured synthetic scenarios only. The backend accepts and persists model predictions, exposes anomalous predictions through an alert API, and supports a durable work-order workflow linked to each alert. The analytics runner is not yet wired to submit predictions automatically.
 
 ## Architecture
 
@@ -101,13 +101,16 @@ docker compose ps
 
 Wait until both services report healthy. Default local ports are PostgreSQL `5432` and MQTT `1883`, bound to localhost.
 
-On a fresh database, apply the schema migration once:
+On a fresh database, apply all four schema migrations in order:
 
 ```powershell
 Get-Content -Raw .\backend\migrations\000001_initial_telemetry.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000002_anomaly_predictions.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000003_alert_lifecycle.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
+Get-Content -Raw .\backend\migrations\000004_maintenance_work_orders.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
 
-The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply the initial migration on every start; only apply it when creating a fresh database.
+The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply migrations on every start; apply them once, in order, when creating a fresh database.
 
 ### 3. Start the Go ingestion and API service
 
@@ -295,6 +298,11 @@ The Go service listens on `127.0.0.1:8080` by default:
 | `GET /api/v1/machines` | Machine inventory and event counts |
 | `GET /api/v1/machines/{machineID}/telemetry` | Bounded telemetry history |
 | `GET /api/v1/machines/{machineID}/stream` | Per-machine Server-Sent Events |
+| `POST /api/v1/predictions` | Store model predictions |
+| `GET /api/v1/alerts` | List model-generated anomaly alerts |
+| `POST /api/v1/work-orders` | Create an alert-linked maintenance work order |
+| `GET /api/v1/work-orders` | List maintenance work orders |
+| `PATCH /api/v1/work-orders/{workOrderID}` | Update work order status and assignment |
 
 The API is read-only and currently has no authentication or authorization. CORS is restricted to local dashboard origins. Do not expose it to an untrusted network.
 
@@ -303,7 +311,7 @@ The API is read-only and currently has no authentication or authorization. CORS 
 - The `fault` field is simulator ground truth. It is not a detector prediction.
 - Anomaly explanations describe model behaviour and are not proof of physical causation.
 - The analytics models are trained and evaluated on synthetic simulator data only.
-- The prediction-to-persisted-alert-to-dashboard workflow is not yet implemented.
+- The analytics runner does not yet submit predictions automatically; alerts and work orders require predictions to be posted to the API.
 - SSE is best-effort and in-process; PostgreSQL is the durable source of truth.
 - No physical motor, sensor, controller or industrial deployment has been validated.
 

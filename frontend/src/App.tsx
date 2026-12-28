@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { API_BASE, getAlerts, getMachines, getTelemetry, subscribeTelemetry, updateAlert, type Alert, type Machine, type Telemetry } from "./api";
+import { API_BASE, getAlerts, getMachines, getTelemetry, subscribeTelemetry, updateAlert, createWorkOrder as createWorkOrderRequest, getWorkOrders, updateWorkOrder as updateWorkOrderRequest, type Alert, type Machine, type Telemetry, type WorkOrder } from "./api";
 
 function formatTime(value: string): string {
   if (!value || value.startsWith("0001-")) return "No events yet";
@@ -67,6 +67,9 @@ export default function App() {
   const [streamConnected, setStreamConnected] = useState(false);
   const [view, setView] = useState<"factory" | "alerts">("factory");
   const [alerts, setAlerts] = useState<Alert[]>([]);
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
+  const [workOrderAssigneeDrafts, setWorkOrderAssigneeDrafts] = useState<Record<string, string>>({});
+  const [savingWorkOrder, setSavingWorkOrder] = useState("");
   const [alertsLoading, setAlertsLoading] = useState(false);
   const [alertsError, setAlertsError] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
@@ -137,7 +140,12 @@ export default function App() {
       try {
         setAlertsError("");
         setAlertsLoading(true);
-        setAlerts(await getAlerts(alertMachineFilter, 200, controller.signal));
+        const [nextAlerts, nextOrders] = await Promise.all([
+          getAlerts(alertMachineFilter, 200, controller.signal),
+          getWorkOrders(alertMachineFilter, "", 200, controller.signal),
+        ]);
+        setAlerts(nextAlerts);
+        setWorkOrders(nextOrders);
       } catch (cause) {
         if (!(cause instanceof DOMException && cause.name === "AbortError")) {
           setAlertsError(cause instanceof Error ? cause.message : "Unable to load alerts.");
@@ -174,6 +182,40 @@ export default function App() {
     }
   };
 
+
+  const createOrder = async (alert: Alert) => {
+    setSavingWorkOrder(alert.prediction_id);
+    setAlertsError("");
+    const feature = alert.top_feature?.replaceAll("_", " ") || "anomaly";
+    try {
+      const created = await createWorkOrderRequest({
+        prediction_id: alert.prediction_id,
+        title: `Review ${feature} on ${alert.machine_id}`.slice(0, 120),
+        description: `Created from model alert ${alert.prediction_id}. Model ${alert.model_name} v${alert.model_version} reported score ${alert.anomaly_score.toFixed(4)} against threshold ${alert.threshold.toFixed(4)}. Review the recorded telemetry and determine the appropriate maintenance action.`,
+        priority: alert.severity === "medium" ? "normal" : alert.severity,
+      });
+      setWorkOrders((current) => current.some((item) => item.work_order_id === created.work_order_id) ? current : [created, ...current]);
+    } catch (cause) {
+      setAlertsError(cause instanceof Error ? cause.message : "Unable to create maintenance work order.");
+    } finally {
+      setSavingWorkOrder("");
+    }
+  };
+
+  const saveWorkOrder = async (item: WorkOrder, status: WorkOrder["status"]) => {
+    setSavingWorkOrder(item.work_order_id);
+    setAlertsError("");
+    try {
+      const updated = await updateWorkOrderRequest(item.work_order_id, status, workOrderAssigneeDrafts[item.work_order_id] ?? item.assigned_to ?? "");
+      setWorkOrders((current) => current.map((order) => order.work_order_id === updated.work_order_id ? updated : order));
+      setWorkOrderAssigneeDrafts((current) => ({ ...current, [item.work_order_id]: updated.assigned_to ?? "" }));
+    } catch (cause) {
+      setAlertsError(cause instanceof Error ? cause.message : "Unable to update maintenance work order.");
+    } finally {
+      setSavingWorkOrder("");
+    }
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -203,9 +245,24 @@ export default function App() {
                 <div className="alert-card-top"><div><span className="eyebrow">{alert.machine_id} · {alert.model_name} v{alert.model_version}</span><h3>{alert.top_feature ? alert.top_feature.replaceAll("_", " ") : "Anomalous model prediction"}</h3></div><span className={`severity-pill severity-${alert.severity}`}>{alert.severity.toUpperCase()}</span></div>
                 <div className="alert-metrics"><span>Score <strong>{alert.anomaly_score.toFixed(4)}</strong></span><span>Threshold <strong>{alert.threshold.toFixed(4)}</strong></span><span>Top contribution <strong>{alert.top_feature_contribution === null ? "—" : alert.top_feature_contribution.toFixed(4)}</strong></span></div>
                 <div className="alert-workflow"><div className="workflow-meta"><span className={`workflow-status status-${alert.status}`}>{alert.status.toUpperCase()}</span><span>{alert.assigned_to ? `Assigned to ${alert.assigned_to}` : "Unassigned"}</span><span>Updated {new Date(alert.updated_at).toLocaleString()}</span></div><div className="workflow-actions"><input aria-label={`Assignee for ${alert.machine_id}`} maxLength={120} placeholder="Assign to operator…" value={assigneeDrafts[alert.prediction_id] ?? alert.assigned_to ?? ""} onChange={(event) => setAssigneeDrafts((current) => ({ ...current, [alert.prediction_id]: event.target.value }))} /><button className="range-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, alert.status)}>Save assignee</button>{alert.status === "open" && <button className="range-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, "acknowledged")}>Acknowledge</button>}{alert.status !== "resolved" && <button className="range-button resolve-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, "resolved")}>Resolve</button>}{alert.status === "resolved" && <button className="range-button" disabled={savingAlert === alert.prediction_id} onClick={() => void saveAlert(alert, "open")}>Reopen</button>}</div></div><div className="alert-card-foot"><span>{new Date(alert.predicted_at).toLocaleString()}</span><span>Run {alert.run_id}</span></div>
+                {workOrders.filter((item) => item.prediction_id === alert.prediction_id).map((item) => <div className="linked-work-order" key={item.work_order_id}>
+                  <div className="linked-work-order-heading"><div><span className="eyebrow">MAINTENANCE WORK ORDER</span><strong>{item.title}</strong></div><span className={`work-order-priority priority-${item.priority}`}>{item.priority.toUpperCase()}</span></div>
+                  <p>{item.description}</p>
+                  <div className="work-order-controls">
+                    <span className={`work-order-status work-order-${item.status}`}>{item.status.replaceAll("_", " ").toUpperCase()}</span>
+                    <input aria-label={`Work order assignee for ${item.machine_id}`} maxLength={120} placeholder="Assign technician…" value={workOrderAssigneeDrafts[item.work_order_id] ?? item.assigned_to ?? ""} onChange={(event) => setWorkOrderAssigneeDrafts((current) => ({ ...current, [item.work_order_id]: event.target.value }))} />
+                    <button className="range-button" disabled={savingWorkOrder === item.work_order_id} onClick={() => void saveWorkOrder(item, item.status)}>Save owner</button>
+                    {item.status === "open" && <button className="range-button" disabled={savingWorkOrder === item.work_order_id} onClick={() => void saveWorkOrder(item, "in_progress")}>Start</button>}
+                    {item.status === "in_progress" && <button className="range-button" disabled={savingWorkOrder === item.work_order_id} onClick={() => void saveWorkOrder(item, "completed")}>Complete</button>}
+                    {(item.status === "completed" || item.status === "cancelled") && <button className="range-button" disabled={savingWorkOrder === item.work_order_id} onClick={() => void saveWorkOrder(item, "open")}>Reopen</button>}
+                    {item.status !== "cancelled" && item.status !== "completed" && <button className="range-button resolve-button" disabled={savingWorkOrder === item.work_order_id} onClick={() => void saveWorkOrder(item, "cancelled")}>Cancel</button>}
+                  </div>
+                  <div className="work-order-foot">Created {new Date(item.created_at).toLocaleString()}{item.completed_at ? ` · Completed ${new Date(item.completed_at).toLocaleString()}` : ""}</div>
+                </div>)}
+                {!workOrders.some((item) => item.prediction_id === alert.prediction_id) && <div className="create-work-order-row"><span>Turn this alert into a trackable maintenance task.</span><button className="range-button" disabled={savingWorkOrder === alert.prediction_id} onClick={() => void createOrder(alert)}>{savingWorkOrder === alert.prediction_id ? "Creating…" : "Create work order"}</button></div>}
               </article>)}</div>
             )}
-            <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Assignment is a free-text operator label; authentication, audit history and maintenance work orders are not implemented.</p>
+            <p className="alerts-disclaimer">These are model outputs, not confirmed equipment faults. Severity is assigned by the prediction producer. Assignment is a free-text operator label; maintenance work orders are linked one-to-one with anomaly alerts. Authentication and audit history are not implemented.</p>
           </section>
         ) : (
         <>
