@@ -52,6 +52,29 @@ class OperatingModeTests(unittest.TestCase):
             ["RUNNING", "RUNNING", "IDLE", "RUNNING"],
         )
 
+    def test_factory_applies_fault_windows_per_machine(self):
+        factory = VirtualFactory(
+            [
+                MachineProfile(
+                    "MOTOR-01",
+                    fault="overheating",
+                    fault_start_tick=2,
+                    fault_duration_ticks=2,
+                ),
+                MachineProfile("MOTOR-02", fault="bearing_wear"),
+            ],
+            seed=31,
+        )
+        events = [factory.step() for _ in range(4)]
+        self.assertEqual(
+            [step[0]["fault"] for step in events],
+            [None, "OVERHEATING", "OVERHEATING", None],
+        )
+        self.assertEqual(
+            [step[1]["fault"] for step in events],
+            ["BEARING_WEAR"] * 4,
+        )
+
     def test_factory_rejects_empty_or_invalid_schedule(self):
         with self.assertRaises(ValueError):
             VirtualFactory([MachineProfile("MOTOR-01", operating_schedule=())])
