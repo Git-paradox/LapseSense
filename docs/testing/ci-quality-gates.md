@@ -8,7 +8,7 @@ The workflow includes:
 
 - Python simulator and benchmark unit tests, plus the deterministic model-evaluation smoke test.
 - `pip-audit --strict` against a `pip freeze` snapshot of the CI environment; the local editable project entry is excluded because it is not a published PyPI distribution, while the resolved third-party dependencies are audited at their installed versions.
-- Go `go vet ./...`, race-enabled tests, formatting validation, and `govulncheck ./...` against the backend module.
+- Go 1.26.12 toolchain, `go vet ./...`, race-enabled tests, formatting validation, and `govulncheck ./...` against the backend module. The backend's Go standard library and vulnerable dependencies are upgraded to patched releases as part of this gate.
 - Frontend TypeScript/Vite production build and `npm audit --audit-level=high`.
 - MQTT-to-Go integration smoke test, PostgreSQL integration tests, Compose validation, Prometheus configuration validation, Grafana dashboard JSON validation, and Windows PowerShell launcher parsing.
 
