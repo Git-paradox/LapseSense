@@ -97,12 +97,17 @@ class VirtualMachine:
         self.temperature += (target_temperature - self.temperature) * 0.08
         self.temperature += self.random.gauss(0, 0.15)
 
-        vibration_target = 0.4 if operating_state == "SHUTDOWN" else 2.0
-        self.vibration += (vibration_target - self.vibration) * 0.2
-        self.vibration += self.random.gauss(0, 0.05)
         if fault_active and self.fault == "bearing_wear" and operating_state != "SHUTDOWN":
             self.fault_progress += 1
-            self.vibration += 0.015 * self.fault_progress
+
+        vibration_target = 0.4 if operating_state == "SHUTDOWN" else 2.0
+        if self.fault == "bearing_wear" and operating_state != "SHUTDOWN":
+            # Model wear as a gradual rise toward a finite degraded operating level.
+            # The previous per-tick additive term caused unbounded linear growth.
+            vibration_target += min(18.0, self.fault_progress * 0.02)
+        self.vibration += (vibration_target - self.vibration) * 0.2
+        self.vibration += self.random.gauss(0, 0.05)
+        self.vibration = max(0.0, min(100.0, self.vibration))
 
         if self.replay:
             event_id = str(
