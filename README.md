@@ -61,7 +61,7 @@ LapseSense/
 ├── frontend/                  # React + TypeScript + Vite dashboard
 ├── infrastructure/            # Mosquitto, Prometheus and Grafana configuration
 ├── docs/                      # Architecture, telemetry and model docs
-├── scripts/                   # Reproducible model evaluation runner
+├── scripts/                   # Demo launcher tests, load and evaluation tools
 └── docker-compose.yml         # Local PostgreSQL and Mosquitto
 ```
 
@@ -72,6 +72,34 @@ LapseSense/
 - Go 1.23 or newer.
 - Node.js 20 or newer and npm 10 or newer.
 - Docker Desktop (or Docker Engine) with Docker Compose.
+
+## Quick start: one-command local demo
+
+On Windows 10/11, install Docker Desktop, Python 3.10+, Node.js 20+, and Git. Clone the repository once, open PowerShell in its root folder, and run:
+
+```powershell
+.\start-lapsesense.ps1
+```
+
+The launcher creates a local Python virtual environment, installs the MQTT simulator, generates and saves local API/Grafana credentials in the ignored `.env` file, starts PostgreSQL/Mosquitto/Jaeger, applies the idempotent SQL migrations, builds and starts the Go API/Prometheus/Grafana stack, configures the local dashboard API key, starts a five-machine bearing-wear demo fleet, and opens the dashboard and Grafana. First run downloads dependencies and container images and can take several minutes; later starts reuse them. The simulator runs continuously until stopped.
+
+Useful options:
+
+```powershell
+.\start-lapsesense.ps1 -Fault normal
+.\start-lapsesense.ps1 -Fault overheating -MachineCount 8
+.\start-lapsesense.ps1 -NoBrowser
+```
+
+Open the dashboard at http://127.0.0.1:5173. Grafana is at http://127.0.0.1:3000 (username `admin`; the generated password is stored in the local `.env` file). Prometheus is at http://127.0.0.1:9090 and Jaeger at http://127.0.0.1:16686.
+
+To stop the simulator, dashboard and Compose services without deleting persistent data:
+
+```powershell
+.\stop-lapsesense.ps1
+```
+
+The launcher is for local development/demo use only. The dashboard operator key is written to `frontend/.env.local` and is exposed to the local browser by Vite; never use this setup or its credentials as a production deployment. The generated `.env`, frontend key file, launcher PID/log files and benchmark reports are git-ignored. Existing database/Grafana/Prometheus volumes are preserved by the stop script.
 
 ## Run the complete local system
 
@@ -113,7 +141,7 @@ Get-Content -Raw .\backend\migrations\000003_alert_lifecycle.sql | docker compos
 Get-Content -Raw .\backend\migrations\000004_maintenance_work_orders.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
 
-The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply migrations on every start; apply them once, in order, when creating a fresh database.
+The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. In the manual workflow, apply migrations once, in order, when creating a fresh database. The one-command launcher safely reapplies these migrations because each migration uses idempotent `IF NOT EXISTS` guards.
 
 ### 3. Start the backend and observability stack
 

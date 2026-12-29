@@ -119,6 +119,15 @@ jobs:
       - name: Type-check and build dashboard
         run: npm run build
 
+  windows-demo-launcher:
+    name: Windows demo launcher syntax
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse launcher and shutdown scripts with PowerShell
+        shell: pwsh
+        run: ./scripts/tests/test-demo-launcher.ps1
+
   compose-observability:
     name: Docker Compose observability validation
     runs-on: ubuntu-latest
