@@ -15,7 +15,7 @@ jobs:
     name: Python simulator tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -58,7 +58,7 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.12"
@@ -96,7 +96,7 @@ jobs:
     name: MQTT end-to-end smoke test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -121,7 +121,7 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: "20"
@@ -136,7 +136,7 @@ jobs:
     name: Windows demo launcher syntax
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Parse launcher and shutdown scripts with PowerShell
         shell: pwsh
         run: ./scripts/tests/test-demo-launcher.ps1
@@ -149,7 +149,7 @@ jobs:
       ANALYTICS_API_KEY: ci-analytics-key
       GRAFANA_ADMIN_PASSWORD: ci-grafana-password
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate Compose configuration
         run: docker compose config --quiet
       - name: Verify Jaeger image is available
