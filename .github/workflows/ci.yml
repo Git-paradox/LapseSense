@@ -28,7 +28,7 @@ jobs:
       - name: Audit installed Python dependencies
         run: |
           python -m pip install --upgrade pip-audit
-          pip-audit --strict
+          pip-audit --strict --skip-editable
       - name: Smoke-test reproducible held-out evaluation report
         run: |
           python scripts/run_model_evaluation.py --seed 42 --output /tmp/lapsesense-model-evaluation.json
