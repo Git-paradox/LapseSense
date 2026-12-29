@@ -5,6 +5,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
 LOG_FILE="$(mktemp)"
 INGESTOR_PID=""
+export OPERATOR_API_KEY="ci-operator-key-7f0d9c2a"
+export ANALYTICS_API_KEY="ci-analytics-key-3b8e1d6c"
 
 cleanup() {
   if [[ -n "$INGESTOR_PID" ]] && kill -0 "$INGESTOR_PID" 2>/dev/null; then
@@ -92,3 +94,32 @@ for machine_id in MACHINE-001 MACHINE-002; do
 done
 
 echo "PostgreSQL-backed MQTT smoke test passed: 6 events persisted across 2 machines."
+
+echo "Waiting for the authenticated HTTP API..."
+for attempt in $(seq 1 30); do
+  if curl --silent --fail http://127.0.0.1:8080/healthz >/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if ! curl --silent --fail http://127.0.0.1:8080/healthz >/dev/null; then
+  cat "$LOG_FILE"
+  echo "Go HTTP API did not become ready." >&2
+  exit 1
+fi
+
+echo "Running a bounded MQTT/API load benchmark..."
+(
+  cd "$ROOT_DIR"
+  python scripts/run_load_soak_test.py \
+    --api-url http://127.0.0.1:8080 \
+    --mqtt-host 127.0.0.1 \
+    --duration-seconds 5 \
+    --machine-count 2 \
+    --interval-seconds 0.25 \
+    --concurrency 2 \
+    --request-interval-seconds 2 \
+    --timeout-seconds 3 \
+    --output /tmp/lapsesense-ci-load-smoke.json
+)
+echo "Bounded MQTT/API load benchmark passed."
