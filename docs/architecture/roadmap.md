@@ -90,6 +90,7 @@ Exit: summaries cite source events and do not invent measurements.
 - [x] Provision Prometheus scraping and persistent local metrics, plus a Grafana HTTP observability dashboard.
 - [x] Add OpenTelemetry HTTP, PostgreSQL, and MQTT persistence spans exported via OTLP to local Jaeger, with trace IDs correlated in structured request logs.
 - [ ] Load and soak tests (repeatable MQTT/API benchmark and runbook added; local baseline and soak execution pending).
+- [ ] One-command local demo launcher: automated credentials, migrations, Compose startup/readiness, dashboard configuration, simulator startup, and safe shutdown (Windows PowerShell first).
 - CI quality gates and dependency scanning.
 - Reproducible deployment and backup/restore documentation.
 - Demo scenario, screenshots, and technical write-up.
