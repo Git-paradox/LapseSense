@@ -89,7 +89,7 @@ Exit: summaries cite source events and do not invent measurements.
 - [x] Backend observability foundation: JSON structured request logs, server-generated request IDs, and Prometheus-compatible HTTP request counters/duration endpoint.
 - [x] Provision Prometheus scraping and persistent local metrics, plus a Grafana HTTP observability dashboard.
 - [x] Add OpenTelemetry HTTP, PostgreSQL, and MQTT persistence spans exported via OTLP to local Jaeger, with trace IDs correlated in structured request logs.
-- [ ] Load and soak tests (repeatable MQTT/API benchmark and runbook added; local baseline and soak execution pending).
+- [ ] Load and soak tests (repeatable MQTT/API benchmark, CI smoke coverage, and runbook added; local baseline and sustained soak execution pending).
 - [x] One-command local demo launcher: automated credentials, migrations, Compose startup/readiness, dashboard configuration, simulator startup, and safe shutdown (Windows PowerShell first).
 - CI quality gates and dependency scanning.
 - Reproducible deployment and backup/restore documentation.

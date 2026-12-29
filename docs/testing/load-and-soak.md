@@ -43,6 +43,10 @@ python .\scripts\run_load_soak_test.py --duration-seconds 900 --machine-count 10
 
 This runs for approximately 15 minutes and expects 36,000 synthetic events. The report includes elapsed time, persisted event throughput, API request count, HTTP status distribution, and nearest-rank p50/p95/p99/max API latency in milliseconds.
 
+## CI smoke coverage
+
+The MQTT end-to-end CI job also runs the benchmark against its temporary Mosquitto, PostgreSQL, and Go API stack. It uses a bounded five-second workload with two simulated machines, two concurrent authenticated readers, and a two-second polling interval. This verifies the benchmark's end-to-end wiring and event-count assertions on every push and pull request. CI runner measurements are functional smoke results only; they are not a capacity baseline and must not be compared with local workstation runs.
+
 ## Interpreting results
 
 - `expected_events` versus `persisted_events`: detects loss or incomplete persistence for the test run.
