@@ -226,6 +226,10 @@ docker compose down
 
 This preserves PostgreSQL and Mosquitto data in Docker volumes. To intentionally delete the local database and broker data as well, use `docker compose down -v`. This is destructive.
 
+## CI quality gates and dependency monitoring
+
+CI runs Python and Go tests, Go static analysis and vulnerability scanning, Python and npm dependency audits, frontend production builds, Windows launcher parsing, PostgreSQL and MQTT integration tests, and Compose/observability configuration validation. Dependabot proposes weekly updates for Go, Python, npm, and GitHub Actions dependencies. Dependency updates remain review-required; all required checks must pass on the latest commit before merging. See [CI quality gates and dependency monitoring](docs/testing/ci-quality-gates.md) for exact checks and limitations.
+
 ## Local observability stack
 
 The Compose stack includes the containerized Go backend, Prometheus, Grafana, and Jaeger in addition to PostgreSQL and Mosquitto. After applying the database migrations, generate credentials and start the services:
