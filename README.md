@@ -61,7 +61,7 @@ LapseSense/
 ├── frontend/                  # React + TypeScript + Vite dashboard
 ├── infrastructure/            # Mosquitto, Prometheus and Grafana configuration
 ├── docs/                      # Architecture, telemetry and model docs
-├── scripts/                   # Reproducible model evaluation runner
+├── scripts/                   # Demo launcher tests, load and evaluation tools
 └── docker-compose.yml         # Local PostgreSQL and Mosquitto
 ```
 
@@ -141,7 +141,7 @@ Get-Content -Raw .\backend\migrations\000003_alert_lifecycle.sql | docker compos
 Get-Content -Raw .\backend\migrations\000004_maintenance_work_orders.sql | docker compose exec -T postgres psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1
 ```
 
-The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. Do not reapply migrations on every start; apply them once, in order, when creating a fresh database.
+The default development database is `lapsesense`, user `lapsesense`, password `lapsesense_dev_only`. These are local-development defaults, not production credentials. In the manual workflow, apply migrations once, in order, when creating a fresh database. The one-command launcher safely reapplies these migrations because each migration uses idempotent `IF NOT EXISTS` guards.
 
 ### 3. Start the backend and observability stack
 
