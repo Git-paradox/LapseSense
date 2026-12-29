@@ -67,6 +67,25 @@ class VirtualMachineTests(unittest.TestCase):
 
         self.assertGreater(worn_values[-1], normal_values[-1])
 
+    def test_bearing_wear_vibration_remains_bounded_over_long_run(self):
+        normal = VirtualMachine("NORMAL-LONG", seed=101)
+        worn = VirtualMachine("WORN-LONG", fault="bearing_wear", seed=101)
+        worn_values = []
+
+        for _ in range(10000):
+            normal_reading = normal.update()
+            worn_reading = worn.update()
+            normal_vibration = normal_reading["sensors"]["vibration_mm_s"]
+            worn_vibration = worn_reading["sensors"]["vibration_mm_s"]
+
+            self.assertGreaterEqual(worn_vibration, 0.0)
+            self.assertLessEqual(worn_vibration, 100.0)
+            worn_values.append(worn_vibration)
+
+        self.assertGreater(worn_values[-1], normal_vibration)
+        self.assertLess(max(worn_values), 25.0)
+        self.assertLess(worn_values[-1], 25.0)
+
     def test_fault_can_start_after_a_normal_warmup(self):
         machine = VirtualMachine(
             "DELAYED", fault="overheating", fault_start_tick=4, seed=25
