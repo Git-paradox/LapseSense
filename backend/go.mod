@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/eclipse/paho.mqtt.golang v1.5.2
-	github.com/exaring/otelpgx v0.7.0
+	github.com/exaring/otelpgx v0.14.0
 	github.com/jackc/pgx/v5 v5.14.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.70.0
 	go.opentelemetry.io/otel v1.48.0
