@@ -4,6 +4,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
 LOG_FILE="$(mktemp)"
+INGESTOR_BIN="$(mktemp)"
 INGESTOR_PID=""
 export OPERATOR_API_KEY="ci-operator-key-7f0d9c2a"
 export ANALYTICS_API_KEY="ci-analytics-key-3b8e1d6c"
@@ -14,7 +15,7 @@ cleanup() {
     wait "$INGESTOR_PID" 2>/dev/null || true
   fi
   docker compose -f "$ROOT_DIR/docker-compose.yml" down --remove-orphans
-  rm -f "$LOG_FILE"
+  rm -f "$LOG_FILE" "$INGESTOR_BIN"
 }
 trap cleanup EXIT
 
@@ -26,13 +27,19 @@ docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres \
   psql -U lapsesense -d lapsesense -v ON_ERROR_STOP=1 \
   < "$BACKEND_DIR/migrations/000001_initial_telemetry.sql"
 
+echo "Building Go ingestor..."
+(
+  cd "$BACKEND_DIR"
+  go build -o "$INGESTOR_BIN" ./cmd/ingestor
+)
+
 echo "Starting Go ingestor..."
 (
   cd "$BACKEND_DIR"
   DATABASE_URL="postgres://lapsesense:lapsesense_dev_only@127.0.0.1:5432/lapsesense?sslmode=disable" \
   OPERATOR_API_KEY="ci-operator-key-7f0d9c2a" \
   ANALYTICS_API_KEY="ci-analytics-key-3b8e1d6c" \
-  MQTT_BROKER_URL="tcp://127.0.0.1:1883" go run ./cmd/ingestor
+  MQTT_BROKER_URL="tcp://127.0.0.1:1883" "$INGESTOR_BIN"
 ) >"$LOG_FILE" 2>&1 &
 INGESTOR_PID=$!
 
