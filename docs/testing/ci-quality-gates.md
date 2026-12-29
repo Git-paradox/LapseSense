@@ -7,7 +7,7 @@ LapseSense CI runs functional tests and build checks alongside static analysis a
 The workflow includes:
 
 - Python simulator and benchmark unit tests, plus the deterministic model-evaluation smoke test.
-- `pip-audit --strict` against the Python environment installed by CI.
+- `pip-audit --strict --skip-editable` against the Python environment installed by CI; the local editable LapseSense package is skipped because it is not a published PyPI distribution, while its resolved third-party dependencies remain audited.
 - Go `go vet ./...`, race-enabled tests, formatting validation, and `govulncheck ./...` against the backend module.
 - Frontend TypeScript/Vite production build and `npm audit --audit-level=high`.
 - MQTT-to-Go integration smoke test, PostgreSQL integration tests, Compose validation, Prometheus configuration validation, Grafana dashboard JSON validation, and Windows PowerShell launcher parsing.
