@@ -4,7 +4,7 @@ The Go backend runs the MQTT telemetry consumer and HTTP API in one process. It 
 
 ## Requirements
 
-- Go 1.23+
+- Go 1.26.12+ (the CI and container build use this patched toolchain)
 - Docker Desktop with Docker Compose
 
 ## Start infrastructure and apply migrations
