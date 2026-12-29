@@ -25,6 +25,10 @@ jobs:
         run: python -m unittest discover -s simulator/tests -v
       - name: Run load/soak benchmark unit tests
         run: python -m unittest discover -s scripts/tests -v
+      - name: Audit installed Python dependencies
+        run: |
+          python -m pip install --upgrade pip-audit
+          pip-audit --strict
       - name: Smoke-test reproducible held-out evaluation report
         run: |
           python scripts/run_model_evaluation.py --seed 42 --output /tmp/lapsesense-model-evaluation.json
@@ -69,6 +73,12 @@ jobs:
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000002_anomaly_predictions.sql
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000003_alert_lifecycle.sql
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/000004_maintenance_work_orders.sql
+      - name: Run static analysis
+        run: go vet ./...
+      - name: Scan Go dependencies and reachable code for known vulnerabilities
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          "$(go env GOPATH)/bin/govulncheck" ./...
       - name: Run tests including PostgreSQL integration
         run: go test -race -count=1 ./...
       - name: Check formatting
@@ -116,6 +126,8 @@ jobs:
           node-version: "20"
       - name: Install frontend dependencies
         run: npm install
+      - name: Audit frontend dependency tree
+        run: npm audit --audit-level=high
       - name: Type-check and build dashboard
         run: npm run build
 
