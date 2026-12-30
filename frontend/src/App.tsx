@@ -177,7 +177,7 @@ export default function App() {
   const selected = machines.find((machine) => machine.machine_id === selectedId);
   const latest = events[0];
   const filtered = machines;
-  const faultCount = events.filter((event) => Boolean(event.fault)).length;
+  const faultCount = events.slice(0, 100).filter((event) => Boolean(event.fault)).length;
   const visibleAlerts = alerts;
 
   const saveAlert = async (alert: Alert, status: Alert["status"]) => {
