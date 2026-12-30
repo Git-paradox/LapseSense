@@ -230,7 +230,7 @@ export default function App() {
       </aside>
 
       <main className="main-content">
-        <header className="topbar"><div><span className="eyebrow">OPERATIONS / OVERVIEW</span><h1>Factory overview</h1></div><div className="connection"><span className="status-dot" /> API endpoint <code>{API_BASE}</code></div></header>
+        <header className="topbar"><div><span className="eyebrow">OPERATIONS / OVERVIEW</span><h1>Factory overview</h1></div><div className={error ? "connection api-offline" : "connection api-online"}><span className="status-dot" /> {error ? "API connection issue" : loading ? "Connecting to API" : "API connected"} <code>{API_BASE}</code></div></header>
 
         {view === "alerts" ? (
           <section className="panel alerts-panel">
