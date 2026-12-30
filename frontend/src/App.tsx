@@ -6,6 +6,15 @@ function formatTime(value: string): string {
   return new Date(value).toLocaleString();
 }
 
+function machineFreshness(value: string): { label: string; className: string } {
+  if (!value || value.startsWith("0001-")) return { label: "No telemetry", className: "freshness-unknown" };
+  const age = Date.now() - new Date(value).getTime();
+  if (!Number.isFinite(age) || age < -60000) return { label: "Unknown", className: "freshness-unknown" };
+  if (age <= 45000) return { label: "Live", className: "freshness-live" };
+  if (age <= 5 * 60 * 1000) return { label: "Delayed", className: "freshness-delayed" };
+  return { label: "Offline", className: "freshness-offline" };
+}
+
 function Metric({ label, value, unit }: { label: string; value: string | number; unit?: string }) {
   return <div className="metric"><span>{label}</span><strong>{value}<small>{unit}</small></strong></div>;
 }
@@ -287,9 +296,9 @@ export default function App() {
                 <div className="panel-heading"><div><span className="eyebrow">ASSETS</span><h2>Machine registry</h2></div><span className="count-pill">{machineMeta.total} MACHINES</span></div>
                 <input className="search-input" aria-label="Filter machines" placeholder="Search machine ID…" value={query} onChange={(event) => { setQuery(event.target.value); setMachinePage(1); }} />
                 {filtered.length === 0 ? <div className="empty-state">No machines match this search.</div> : <div className="machine-list">
-                  {filtered.map((machine) => <button key={machine.machine_id} className={machine.machine_id === selectedId ? "machine-row selected" : "machine-row"} onClick={() => setSelectedId(machine.machine_id)}>
-                    <span className="machine-icon">M</span><span className="machine-info"><strong>{machine.machine_id}</strong><small>Last seen {formatTime(machine.last_seen_at)}</small></span><span className="event-count">{machine.event_count.toLocaleString()} <small>events</small></span><span className="chevron">›</span>
-                  </button>)}
+                  {filtered.map((machine) => { const freshness = machineFreshness(machine.last_seen_at); return <button key={machine.machine_id} className={machine.machine_id === selectedId ? "machine-row selected" : "machine-row"} onClick={() => setSelectedId(machine.machine_id)}>
+                    <span className="machine-icon">M</span><span className="machine-info"><strong>{machine.machine_id}</strong><small>Last seen {formatTime(machine.last_seen_at)}</small><span className={`machine-freshness ${freshness.className}`}><span className="freshness-dot" />{freshness.label}</span></span><span className="event-count">{machine.event_count.toLocaleString()} <small>events</small></span><span className="chevron">›</span>
+                  </button>; })}
                 </div>}
                 <div className="pagination-controls"><span>Page {machineMeta.page} of {Math.max(1, machineMeta.total_pages)} · {machineMeta.total} machines</span><div><button className="range-button" disabled={machinePage <= 1} onClick={() => setMachinePage((page) => page - 1)}>Previous</button><button className="range-button" disabled={machinePage >= machineMeta.total_pages} onClick={() => setMachinePage((page) => page + 1)}>Next</button></div></div>
               </div>
