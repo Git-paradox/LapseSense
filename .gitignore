@@ -30,3 +30,6 @@ frontend/.env.local
 # Local demo runtime state and benchmark output
 .lapsesense/
 reports/
+
+# Local database backup archives
+backups/

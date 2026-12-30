@@ -60,3 +60,8 @@ The migration creates:
 ## Current implementation boundary
 
 This PR establishes the local database service and schema. It does not yet connect the Go ingestor to PostgreSQL or claim that MQTT events are durably stored. That integration, transactional insert behaviour, and database-backed duplicate handling are the next implementation step.
+
+
+## Backup and recovery
+
+Use the [backup and recovery guide](backup-and-recovery.md) for timestamped PostgreSQL archives, archive validation, guarded restore, and a recovery-drill checklist. Backup archives are sensitive and are excluded from Git.
