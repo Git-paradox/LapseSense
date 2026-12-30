@@ -186,4 +186,4 @@ python -m unittest discover -s simulator/tests -v
 
 CI also checks the Go backend, dashboard build, MQTT integration, Compose configuration and Windows launcher. Dependabot proposes dependency updates; changes should be merged only after required checks pass.
 
-See [docs/](docs/) for architecture, telemetry contracts, testing and model details.
+For setup notes, troubleshooting and deeper technical detail, see the [project guide](docs/PROJECT_GUIDE.md) and the [technical docs index](docs/).
