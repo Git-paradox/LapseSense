@@ -285,8 +285,8 @@ export default function App() {
         ) : (
           <>
             <section className="summary-grid">
-              <Metric label="REGISTERED MACHINES" value={machines.length} />
-              <Metric label="TOTAL EVENTS STORED" value={machines.reduce((sum, machine) => sum + machine.event_count, 0).toLocaleString()} />
+              <Metric label="REGISTERED MACHINES" value={machineMeta.total.toLocaleString()} />
+              <Metric label="EVENTS · VISIBLE MACHINES" value={machines.reduce((sum, machine) => sum + machine.event_count, 0).toLocaleString()} />
               <Metric label="SELECTED MACHINE" value={latest ? latest.operating_state.replaceAll("_", " ") : "—"} />
               <Metric label="FAULT LABELS · LATEST 100" value={faultCount} unit="events" />
             </section>
